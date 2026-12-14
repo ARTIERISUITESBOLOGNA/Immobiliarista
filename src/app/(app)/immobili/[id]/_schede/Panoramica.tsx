@@ -5,12 +5,14 @@ import {
 } from "@/lib/calcoli";
 import { euro, data, et } from "@/lib/formato";
 import { Aggiungi, Card, KV } from "@/components/ui";
-import { Ritorno, SelectStato } from "@/components/campi";
+import { Ritorno } from "@/components/campi";
 import { Invia } from "@/components/Invia";
-import { archiviaImmobile, cambiaStato, modificaImmobile } from "../../../azioni/immobili";
+import { archiviaImmobile, modificaImmobile } from "../../../azioni/immobili";
+import { Periodi } from "./Periodi";
 import type { PropsScheda } from "./tipi";
 
-export function Panoramica({ ctx: { p, oggi, titolare }, imm, al, ritorno }: PropsScheda) {
+export function Panoramica(props: PropsScheda) {
+  const { ctx: { p, oggi, titolare }, imm, al, ritorno } = props;
   const unita = unitaDi(p, imm.id);
   const stato = statoAl(p, imm.id, al);
   const contratti = contrattiDiImmobile(p, imm.id).filter((c) => contrattoAttivoAl(c, al));
@@ -27,6 +29,7 @@ export function Panoramica({ ctx: { p, oggi, titolare }, imm, al, ritorno }: Pro
           <KV
             voci={[
               ["Stato", `${et(stato?.stato)}${stato ? ` dal ${data(stato.dal)}` : ""}`],
+              ["Data di acquisto", imm.dataAcquisto ? data(imm.dataAcquisto) : "–"],
               ["Tipologia", imm.tipologia],
               ["Superficie", imm.superficieMq ? `${imm.superficieMq} m²` : "–"],
               ["Valore di riferimento", valore ? `${euro(valore.valore)} (${et(valore.fonte).toLowerCase()}, ${data(valore.data)})` : "–"],
@@ -54,6 +57,7 @@ export function Panoramica({ ctx: { p, oggi, titolare }, imm, al, ritorno }: Pro
             );
           })}
         </Card>
+        <Periodi {...props} />
       </div>
       <div className="grid" style={{ alignContent: "start" }}>
         <Card titolo="Locazione in corso" azioni={<Link className="link" href={`/immobili/${imm.id}?tab=locazioni`}>Tutte</Link>}>
@@ -72,16 +76,6 @@ export function Panoramica({ ctx: { p, oggi, titolare }, imm, al, ritorno }: Pro
         </Card>
         {imm.note && <Card titolo="Note"><p style={{ whiteSpace: "pre-line", margin: 0 }}>{imm.note}</p></Card>}
         <Card titolo="Modifiche">
-          <Aggiungi label="Cambia stato (locato, sfitto, …)">
-            <form action={cambiaStato} className="form">
-              <Ritorno a={ritorno} />
-              <input type="hidden" name="immobileId" value={imm.id} />
-              <label>Nuovo stato<SelectStato valore={stato?.stato} /></label>
-              <label>Dal<input type="date" name="dal" required defaultValue={oggi} /></label>
-              <div className="act"><Invia>Registra</Invia></div>
-              <p className="note full">Lo stato precedente resta nello storico. Con la stessa data di inizio si corregge.</p>
-            </form>
-          </Aggiungi>
           <Aggiungi label="Modifica anagrafica">
             <form action={modificaImmobile} className="form">
               <Ritorno a={ritorno} />
@@ -89,12 +83,14 @@ export function Panoramica({ ctx: { p, oggi, titolare }, imm, al, ritorno }: Pro
               <label className="full">Nome<input name="nome" required defaultValue={imm.nome} /></label>
               <label>Indirizzo<input name="indirizzo" required defaultValue={imm.indirizzo} /></label>
               <label>Comune<input name="comune" required defaultValue={imm.comune} /></label>
+              <label>Data di acquisto<input name="dataAcquisto" type="date" defaultValue={imm.dataAcquisto ?? ""} /></label>
               <label>Provincia<input name="provincia" defaultValue={imm.provincia ?? ""} /></label>
               <label>CAP<input name="cap" defaultValue={imm.cap ?? ""} /></label>
               <label>Tipologia<input name="tipologia" defaultValue={imm.tipologia ?? ""} /></label>
               <label>Superficie (m²)<input name="superficieMq" type="number" step="0.1" defaultValue={imm.superficieMq ?? ""} /></label>
               <label>Zona OMI<input name="zonaOmi" defaultValue={imm.zonaOmi ?? ""} placeholder="es. C12" /></label>
               <label className="full">Note<textarea name="note" defaultValue={imm.note ?? ""} /></label>
+              <p className="note full">Cambiando la data di acquisto si spostano anche le situazioni iniziali (catasto, titolari, stato, prezzo). Cambiando l&apos;indirizzo la posizione sulla mappa viene ricalcolata.</p>
               <div className="act"><Invia>Salva</Invia></div>
             </form>
           </Aggiungi>

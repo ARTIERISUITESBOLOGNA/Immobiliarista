@@ -101,8 +101,11 @@ export const immobili = pgTable("immobili", {
   tipologia: text("tipologia"),
   superficieMq: doublePrecision("superficie_mq"),
   zonaOmi: text("zona_omi"),
+  dataAcquisto: giorno("data_acquisto"),
   latitudine: doublePrecision("latitudine"),
   longitudine: doublePrecision("longitudine"),
+  /** Come è stata trovata la posizione: "osm" (da indirizzo), "manuale" (spostata a mano), "non_trovata". */
+  posizioneFonte: text("posizione_fonte", { enum: ["osm", "manuale", "non_trovata"] }),
   note: text("note"),
   archiviatoIl: giorno("archiviato_il"),
   creatoIl: creato(),

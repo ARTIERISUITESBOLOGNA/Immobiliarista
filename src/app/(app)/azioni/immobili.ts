@@ -6,6 +6,12 @@ import { f } from "@/lib/contesto";
 import { esegui, richiesto } from "@/lib/azione";
 import { nuovaVersione } from "@/lib/storico";
 import { aggiungiGiorni } from "@/lib/date";
+import { data } from "@/lib/formato";
+import { eliminaPeriodo, inserisciPeriodo, modificaPeriodo } from "@/lib/periodi";
+import { posizionaImmobile, posizionaMancanti } from "@/lib/geocodifica";
+import { revalidatePath } from "next/cache";
+import { richiediEditor } from "@/lib/auth";
+import { contesto } from "@/lib/contesto";
 
 type Stato = (typeof s.STATI_IMMOBILE)[number];
 type Diritto = (typeof s.DIRITTI)[number];
@@ -55,7 +61,7 @@ export async function creaImmobile(fd: FormData) {
       const [imm] = await tx.insert(s.immobili).values({
         workspaceId: ws, nome: richiesto(f.o(fd, "nome"), "nome"), indirizzo: richiesto(f.o(fd, "indirizzo"), "indirizzo"),
         comune: richiesto(f.o(fd, "comune"), "comune"), provincia: f.o(fd, "provincia"), cap: f.o(fd, "cap"),
-        tipologia: f.o(fd, "tipologia"), superficieMq: f.d(fd, "superficieMq"), note: f.o(fd, "note"),
+        tipologia: f.o(fd, "tipologia"), superficieMq: f.d(fd, "superficieMq"), note: f.o(fd, "note"), dataAcquisto: acquisto,
       }).returning();
       const [u] = await tx.insert(s.unita).values({ workspaceId: ws, immobileId: imm.id, etichetta: f.o(fd, "tipologia") ?? "Unità principale", scala: f.o(fd, "scala"), interno: f.o(fd, "interno") }).returning();
       await tx.insert(s.versioniCatastali).values({ workspaceId: ws, unitaId: u.id, ...datiCatasto(fd), causale: "Situazione all'acquisto", dal: acquisto });
@@ -69,18 +75,60 @@ export async function creaImmobile(fd: FormData) {
       return imm.id;
     });
     const chiuse = f.b(fd, "passateGestite") ? await chiudiScadenzePassate(db, ws, oggi, (x) => x.chiave.startsWith("imu:")) : 0;
-    return { vai: `/immobili/${id}`, msg: "Immobile creato." + messaggioPassate(chiuse) };
+    const pos = await posizionaImmobile(db, ws, id);
+    const notaPos = pos === "trovata" ? "" : " Posizione sulla mappa non trovata: puoi indicarla dalla pagina Mappa.";
+    return { vai: `/immobili/${id}`, msg: "Immobile creato." + messaggioPassate(chiuse) + notaPos };
   });
 }
 
 export async function modificaImmobile(fd: FormData) {
-  return esegui(fd, async ({ db, ws }) => {
+  return esegui(fd, async ({ db, ws, p }) => {
+    const id = f.s(fd, "id");
+    const prima = p.immobili.find((i) => i.id === id);
+    if (!prima) throw new Error("Immobile non trovato.");
+    const indirizzo = richiesto(f.o(fd, "indirizzo"), "indirizzo");
+    const comune = richiesto(f.o(fd, "comune"), "comune");
+    const cap = f.o(fd, "cap");
+    const acquisto = f.o(fd, "dataAcquisto");
+    let nota = "";
+    if (acquisto && acquisto !== prima.dataAcquisto) nota = await spostaDataAcquisto(db, ws, id, prima.dataAcquisto, acquisto);
+    const nuovoIndirizzo = indirizzo !== prima.indirizzo || comune !== prima.comune || (cap ?? null) !== (prima.cap ?? null);
     await db.update(s.immobili).set({
-      nome: richiesto(f.o(fd, "nome"), "nome"), indirizzo: richiesto(f.o(fd, "indirizzo"), "indirizzo"), comune: richiesto(f.o(fd, "comune"), "comune"),
-      provincia: f.o(fd, "provincia"), cap: f.o(fd, "cap"), tipologia: f.o(fd, "tipologia"), superficieMq: f.d(fd, "superficieMq"),
-      zonaOmi: f.o(fd, "zonaOmi"), note: f.o(fd, "note"),
-    }).where(and(eq(s.immobili.id, f.s(fd, "id")), eq(s.immobili.workspaceId, ws)));
+      nome: richiesto(f.o(fd, "nome"), "nome"), indirizzo, comune,
+      provincia: f.o(fd, "provincia"), cap, tipologia: f.o(fd, "tipologia"), superficieMq: f.d(fd, "superficieMq"),
+      zonaOmi: f.o(fd, "zonaOmi"), note: f.o(fd, "note"), dataAcquisto: acquisto ?? prima.dataAcquisto,
+      ...(nuovoIndirizzo ? { latitudine: null, longitudine: null, posizioneFonte: null } : {}),
+    }).where(and(eq(s.immobili.id, id), eq(s.immobili.workspaceId, ws)));
+    if (nuovoIndirizzo) {
+      const pos = await posizionaImmobile(db, ws, id);
+      if (pos !== "trovata") nota += " Nuovo indirizzo non trovato sulla mappa: indicalo dalla pagina Mappa.";
+    }
+    return "Dati salvati." + nota;
   });
+}
+
+/**
+ * Cambia la data di acquisto: anche le prime situazioni (catasto, titolarità, stato, prezzo)
+ * che iniziavano alla vecchia data vengono spostate alla nuova.
+ */
+async function spostaDataAcquisto(db: Parameters<typeof nuovaVersione>[0], ws: string, immobileId: string, vecchia: string | null, nuova: string): Promise<string> {
+  if (!vecchia) return "";
+  const unita = await db.select({ id: s.unita.id }).from(s.unita).where(and(eq(s.unita.immobileId, immobileId), eq(s.unita.workspaceId, ws)));
+  const ids = unita.map((u) => u.id);
+  const cat = (await db.select().from(s.versioniCatastali).where(eq(s.versioniCatastali.workspaceId, ws))).filter((v) => ids.includes(v.unitaId) && v.dal === vecchia);
+  const quo = (await db.select().from(s.quote).where(eq(s.quote.workspaceId, ws))).filter((v) => ids.includes(v.unitaId) && v.dal === vecchia);
+  const sta = (await db.select().from(s.statiImmobile).where(and(eq(s.statiImmobile.workspaceId, ws), eq(s.statiImmobile.immobileId, immobileId)))).filter((v) => v.dal === vecchia);
+  const troppoTardi = [...cat, ...quo, ...sta].find((v) => v.al && nuova > v.al);
+  if (troppoTardi) throw new Error(`La nuova data di acquisto è successiva a una variazione già registrata (fino al ${data(troppoTardi.al!)}). Correggi prima lo storico.`);
+  await db.transaction(async (tx) => {
+    for (const v of cat) await tx.update(s.versioniCatastali).set({ dal: nuova }).where(eq(s.versioniCatastali.id, v.id));
+    for (const v of quo) await tx.update(s.quote).set({ dal: nuova }).where(eq(s.quote.id, v.id));
+    for (const v of sta) await tx.update(s.statiImmobile).set({ dal: nuova }).where(eq(s.statiImmobile.id, v.id));
+    await tx.update(s.costiAcquisto).set({ data: nuova }).where(and(eq(s.costiAcquisto.immobileId, immobileId), eq(s.costiAcquisto.data, vecchia)));
+    await tx.update(s.valutazioni).set({ data: nuova }).where(and(eq(s.valutazioni.immobileId, immobileId), eq(s.valutazioni.fonte, "acquisto"), eq(s.valutazioni.data, vecchia)));
+  });
+  const n = cat.length + quo.length + sta.length;
+  return n ? ` Data di acquisto aggiornata anche nello storico (${n} situazioni iniziali).` : "";
 }
 
 export async function archiviaImmobile(fd: FormData) {
@@ -91,11 +139,56 @@ export async function archiviaImmobile(fd: FormData) {
   });
 }
 
-export async function cambiaStato(fd: FormData) {
+const statoDa = (fd: FormData) => {
+  const st = f.s(fd, "stato") as Stato;
+  if (!s.STATI_IMMOBILE.includes(st)) throw new Error("Stato non valido.");
+  return st;
+};
+
+export async function aggiungiPeriodo(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    const immobileId = f.s(fd, "immobileId");
-    const r = await nuovaVersione(db, s.statiImmobile, eq(s.statiImmobile.immobileId, immobileId), ws, { immobileId, stato: f.s(fd, "stato") as Stato }, richiesto(f.o(fd, "dal"), "data"));
-    return r === "corretta" ? "Stato corretto." : "Nuovo stato registrato; il precedente resta nello storico.";
+    await inserisciPeriodo(db, ws, f.s(fd, "immobileId"), statoDa(fd), richiesto(f.o(fd, "dal"), "data di inizio"), f.o(fd, "al"));
+    return "Periodo registrato.";
+  });
+}
+
+export async function cambiaPeriodo(fd: FormData) {
+  return esegui(fd, async ({ db, ws }) => {
+    await modificaPeriodo(db, ws, f.s(fd, "id"), statoDa(fd), richiesto(f.o(fd, "dal"), "data di inizio"), f.o(fd, "al"));
+    return "Periodo modificato.";
+  });
+}
+
+export async function togliPeriodo(fd: FormData) {
+  return esegui(fd, async ({ db, ws }) => {
+    await eliminaPeriodo(db, ws, f.s(fd, "id"));
+    return "Periodo eliminato.";
+  });
+}
+
+/** Posizione spostata a mano sulla mappa (chiamata dalla pagina Mappa, senza ricaricare). */
+export async function salvaPosizione(id: string, lat: number, lng: number): Promise<{ ok: boolean; errore?: string }> {
+  try {
+    await richiediEditor();
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { ok: false, errore: "Coordinate non valide." };
+    const { db, ws } = await contesto();
+    await db.update(s.immobili).set({ latitudine: lat, longitudine: lng, posizioneFonte: "manuale" }).where(and(eq(s.immobili.id, String(id)), eq(s.immobili.workspaceId, ws)));
+    revalidatePath("/mappa");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, errore: e instanceof Error ? e.message : "Errore" };
+  }
+}
+
+export async function trovaPosizioni(fd: FormData) {
+  return esegui(fd, async ({ db, ws }) => {
+    const e = await posizionaMancanti(db, ws, 30, f.b(fd, "ancheNonTrovati"));
+    if (e.errori && !e.trovate) return { msg: "OpenStreetMap non raggiungibile: controlla la connessione e riprova.", avviso: true };
+    const parti = [`Trovate ${e.trovate} posizioni.`];
+    if (e.nonTrovate) parti.push(`${e.nonTrovate} indirizzi non trovati: posizionali a mano.`);
+    if (e.errori) parti.push(`${e.errori} richieste non riuscite.`);
+    if (e.restanti) parti.push(`Ne restano ${e.restanti}: premi di nuovo.`);
+    return parti.join(" ");
   });
 }
 

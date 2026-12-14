@@ -59,9 +59,15 @@ export async function seed(db: Db) {
     { nome: "Via Padova 88", indirizzo: "Via Padova 88", comune: "Milano", prov: "MI", mq: 55, tipologia: "Appartamento", cat: "A/3", classe: "2", consistenza: "3 vani", rendita: 540, fg: "271", part: "94", sub: "16", titolari: [["pf", 50], ["lb", 50]], stato: "locato", acquisto: "2014-12-09", prezzo: 165000, valore: 230000, condominio: "Condominio Padova 88", amm: "Studio Rossi Amministrazioni", condoAnno: 1320, scala: "B", interno: "16", millesimi: 30.25 },
   ];
 
+  // Coordinate approssimative per la mappa demo.
+  const POS: Record<string, [number, number]> = {
+    "Via Ventura 12": [45.4846, 9.2368], "Corso Lodi 45 int. 3": [45.4489, 9.2105], "Via Tasso 8": [45.6955, 9.6738],
+    "Via Merulana 110": [41.8935, 12.5036], "Via Ostiense 200": [41.8642, 12.4787], "Via Po 21": [45.069, 7.69],
+    "Via Borgovico 30": [45.8176, 9.0748], "Via Italia 5": [45.5838, 9.274], "Via Zamboni 40": [44.4966, 11.3517], "Via Padova 88": [45.499, 9.2235],
+  };
   const ids: Record<string, { imm: string; unita: string; cond?: string }> = {};
   for (const d of dati) {
-    const [imm] = await db.insert(s.immobili).values({ workspaceId: W, nome: d.nome, indirizzo: d.indirizzo, comune: d.comune, provincia: d.prov, tipologia: d.tipologia, superficieMq: d.mq }).returning();
+    const [imm] = await db.insert(s.immobili).values({ workspaceId: W, nome: d.nome, indirizzo: d.indirizzo, comune: d.comune, provincia: d.prov, tipologia: d.tipologia, superficieMq: d.mq, dataAcquisto: d.acquisto, latitudine: POS[d.nome]?.[0], longitudine: POS[d.nome]?.[1], posizioneFonte: POS[d.nome] ? "manuale" : null }).returning();
     const [u] = await db.insert(s.unita).values({ workspaceId: W, immobileId: imm.id, etichetta: d.tipologia, scala: d.scala, interno: d.interno }).returning();
     await db.insert(s.versioniCatastali).values({ workspaceId: W, unitaId: u.id, comuneCatastale: d.comune, foglio: d.fg, particella: d.part, subalterno: d.sub, categoria: d.cat, classe: d.classe, consistenza: d.consistenza, rendita: d.rendita, superficieCatastale: d.mq, causale: "Situazione al rogito", dal: d.acquisto });
     for (const [t, perc, diritto] of d.titolari) {

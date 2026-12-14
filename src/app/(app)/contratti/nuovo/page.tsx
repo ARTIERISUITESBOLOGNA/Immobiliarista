@@ -34,7 +34,7 @@ export default async function NuovoContratto({ searchParams }: { searchParams: P
             <CampiContratto v={{ tipo: sp.tipo, dataInizio: sp.dataInizio, dataFine: sp.dataFine, regime: sp.regime, estremiRegistrazione: sp.registrazione ?? null }} />
             <label>Canone mensile iniziale (€)<input type="number" step="0.01" name="canone" defaultValue={sp.canone ?? ""} /></label>
             <label>Deposito cauzionale (€)<input type="number" step="0.01" name="deposito" /></label>
-            <label className="chk full"><input type="checkbox" name="aggiornaStato" defaultChecked />Aggiorna lo stato dell&apos;immobile (locato o affitto breve) dalla data di inizio</label>
+            <label className="chk full"><input type="checkbox" name="aggiornaStato" />Aggiungi anche il periodo &quot;locato&quot; (o affitto breve) nei periodi dell&apos;immobile</label>
             <label className="chk full"><input type="checkbox" name="passateGestite" defaultChecked />Contratto già in essere: considera incassati i canoni passati (resta in sospeso solo da oggi in poi)</label>
           </div>
         </Card>

@@ -108,6 +108,12 @@ Come funziona:
 7. **Scadenzario.** Segna una scadenza come fatta, oppure aggiungine una manuale.
 8. **Cash flow e Fisco.** Mostrano i prossimi 12 mesi, l'IMU per quota e titolare, e la cedolare.
 9. **Storico** di un immobile. È la cronologia di tutte le variazioni (catasto, quote, stati, contratti, amministratori).
+10. **Periodi.** Nella Panoramica di un immobile, la card "Periodi" elenca i periodi locato, sfitto, uso proprio, ecc. Puoi aggiungerne uno con date dal/al (anche nel passato), modificarlo o eliminarlo: un periodo sovrapposto accorcia o divide quelli esistenti. I contratti **non** cambiano i periodi da soli; lo fanno solo se spunti la casella apposita.
+11. **Mappa.** Mostra tutti gli immobili, con il colore del punto per stato e i filtri per stato, categoria catastale e tipologia; il titolare si sceglie in alto. Trascina un punto per correggerne la posizione, oppure usa "Posiziona a mano" per gli indirizzi non trovati.
+
+### Mappa e privacy
+
+La posizione degli immobili viene cercata su **OpenStreetMap** (Nominatim). Viene inviato solo l'indirizzo dell'immobile, mai nomi, quote o importi: alla creazione, quando cambi indirizzo e con il pulsante "Trova posizioni dagli indirizzi". Anche lo sfondo della mappa viene scaricato da OpenStreetMap. Una posizione spostata a mano non viene più ricalcolata.
 
 ---
 
@@ -123,6 +129,7 @@ Tutte facoltative. Vanno nel file `.env.local`.
 | `APP_SECRET` | Chiave per cifrare le password IMAP. **In produzione impostala** e conservala: se la perdi, le password salvate vanno reinserite | generata in `data/secret.key` |
 | `UPLOAD_DIR` | Dove salvare i documenti caricati | `data/uploads` |
 | `CLAUDE_MODEL` | Modello per l'estrazione | `claude-opus-5-5` |
+| `NOMINATIM_URL` | Servizio per trovare le coordinate dagli indirizzi | OpenStreetMap pubblico |
 | `ANTHROPIC_API_KEY` | Chiave API, in alternativa a `ant auth login` | non impostata |
 | `OGGI` | Simula la data odierna (`AAAA-MM-GG`), utile per i test | data reale |
 | `COOKIE_INSECURE` | `true` per usare `npm start` in http | non impostata |

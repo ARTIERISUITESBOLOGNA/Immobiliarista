@@ -11,7 +11,7 @@ import { contesto, type Contesto } from "./contesto";
  */
 export async function esegui(
   fd: FormData,
-  fn: (c: Contesto) => Promise<string | { vai: string; msg?: string; avviso?: boolean } | void>,
+  fn: (c: Contesto) => Promise<string | { vai?: string; msg?: string; avviso?: boolean } | void>,
 ) {
   await richiediEditor();
   const c = await contesto();
@@ -22,7 +22,7 @@ export async function esegui(
     const r = await fn(c);
     if (typeof r === "string") msg = r;
     else if (r) {
-      dove = r.vai;
+      if (r.vai) dove = r.vai;
       if (r.msg) msg = r.msg;
       if (r.avviso) ok = false;
     }

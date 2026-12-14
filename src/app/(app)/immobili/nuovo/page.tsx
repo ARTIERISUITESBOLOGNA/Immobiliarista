@@ -28,9 +28,10 @@ export default async function NuovoImmobile({ searchParams }: { searchParams: Pr
             <label>Superficie (m²)<input name="superficieMq" type="number" step="0.1" /></label>
             <label>Scala<input name="scala" /></label>
             <label>Interno<input name="interno" /></label>
-            <label>Stato attuale<SelectStato /></label>
-            <label>Data di acquisto*<input name="dataAcquisto" type="date" required defaultValue={oggi} /></label>
+            <label>Stato dalla data di acquisto<SelectStato /></label>
+            <label>Data di acquisto*<input name="dataAcquisto" type="date" required /></label>
             <label>Prezzo di acquisto (€)<input name="prezzo" type="number" step="0.01" /></label>
+            <p className="note full">La data di acquisto (rogito, donazione, successione) è l&apos;inizio dello storico. I periodi successivi (locato, sfitto…) si aggiungono poi nella Panoramica.</p>
           </div>
         </Card>
         <Card titolo="Dati catastali" className="mt">

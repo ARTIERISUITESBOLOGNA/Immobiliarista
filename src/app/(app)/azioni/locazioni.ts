@@ -1,4 +1,5 @@
 "use server";
+import { inserisciPeriodo } from "@/lib/periodi";
 import { chiudiScadenzePassate, messaggioPassate } from "@/lib/scadenze-passate";
 import { and, eq, isNull } from "drizzle-orm";
 import * as s from "@/db/schema";
@@ -56,7 +57,7 @@ export async function creaContratto(fd: FormData) {
     });
     if (f.b(fd, "aggiornaStato")) {
       const imm = immobileDiUnita(p, unitaId);
-      if (imm) await nuovaVersione(db, s.statiImmobile, eq(s.statiImmobile.immobileId, imm.id), ws, { immobileId: imm.id, stato: c.profilo === "breve" ? "breve" : "locato" }, c.dataInizio);
+      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, c.dataFine && c.dataFine !== "2099-12-31" && c.dataFine < oggi ? c.dataFine : null);
     }
     const chiuse = f.b(fd, "passateGestite") ? await chiudiScadenzePassate(db, ws, oggi, (x) => x.link === `/contratti/${id}`) : 0;
     return { vai: `/contratti/${id}`, msg: "Contratto creato." + messaggioPassate(chiuse) };
@@ -90,7 +91,7 @@ export async function cessaContratto(fd: FormData) {
     await db.update(s.versioniCanone).set({ al: data }).where(and(eq(s.versioniCanone.contrattoId, id), isNull(s.versioniCanone.al)));
     if (f.b(fd, "sfitto")) {
       const imm = immobileDiUnita(p, c.unitaId);
-      if (imm) await nuovaVersione(db, s.statiImmobile, eq(s.statiImmobile.immobileId, imm.id), ws, { immobileId: imm.id, stato: "sfitto" }, aggiungiGiorni(data, 1));
+      if (imm) await inserisciPeriodo(db, ws, imm.id, "sfitto", aggiungiGiorni(data, 1), null);
     }
     return "Contratto cessato. Ricorda la restituzione del deposito e la comunicazione all'Agenzia delle Entrate.";
   });

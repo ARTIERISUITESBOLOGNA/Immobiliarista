@@ -238,7 +238,7 @@ export default async function Contratto({ params, searchParams }: { params: Prom
               <form action={cessaContratto} className="form">
                 <Ritorno a={ritorno} /><input type="hidden" name="id" value={id} />
                 <label>Data di cessazione<input type="date" name="data" required defaultValue={oggi} /></label>
-                <label className="chk"><input type="checkbox" name="sfitto" defaultChecked />Segna l&apos;immobile come sfitto dal giorno dopo</label>
+                <label className="chk"><input type="checkbox" name="sfitto" />Aggiungi un periodo &quot;sfitto&quot; dal giorno dopo nei periodi dell&apos;immobile</label>
                 <div className="act"><Invia className="btn" conferma="Confermi la cessazione del contratto?">Cessa</Invia></div>
               </form>
             </Aggiungi>

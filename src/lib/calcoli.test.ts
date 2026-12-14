@@ -13,6 +13,7 @@ import {
   cedolareAnno, amministratoreAl, quotaReddito,
 } from "./calcoli";
 import { nuovaVersione } from "./storico";
+import { eliminaPeriodo, inserisciPeriodo, modificaPeriodo } from "./periodi";
 import { aggiungiMesi, giornoNelMese, mesi, versioneAl } from "./date";
 import { cifra, decifra, hashPassword, verificaPassword } from "./sicurezza";
 
@@ -164,5 +165,41 @@ describe("abbinamento del riparto", () => {
   it("non abbina un altro condòmino", () => {
     const uc = p.unitaCondominio.find((x) => x.unitaId === unitaDi("Via Ventura 12").id)!;
     expect(proponiAbbinamento(p, uc.condominioId, { nome: "Verdi Giuseppe", scala: "B", interno: "3", millesimi: 22 }, "2026-12-31")).toBeNull();
+  });
+});
+
+describe("periodi di stato (inserimento manuale)", () => {
+  const leggi = async (id: string) =>
+    (await db.select().from(s.statiImmobile).where(eq(s.statiImmobile.immobileId, id)))
+      .sort((a, b) => a.dal.localeCompare(b.dal))
+      .map((r) => `${r.stato} ${r.dal}→${r.al ?? "…"}`);
+  let id: string;
+  beforeAll(async () => {
+    const [imm] = await db.insert(s.immobili).values({ workspaceId: ws, nome: "Prova periodi", indirizzo: "Via Prova 1", comune: "Bologna" }).returning();
+    id = imm.id;
+    await inserisciPeriodo(db, ws, id, "sfitto", "2020-01-01", null);
+  });
+  it("spezza un periodo quando se ne inserisce uno nel mezzo", async () => {
+    await inserisciPeriodo(db, ws, id, "locato", "2021-03-01", "2023-02-28");
+    expect(await leggi(id)).toEqual(["sfitto 2020-01-01→2021-02-28", "locato 2021-03-01→2023-02-28", "sfitto 2023-03-01→…"]);
+  });
+  it("con fine vuota arriva fino al periodo successivo", async () => {
+    await inserisciPeriodo(db, ws, id, "ristrutturazione", "2020-06-01", null);
+    expect(await leggi(id)).toEqual(["sfitto 2020-01-01→2020-05-31", "ristrutturazione 2020-06-01→2021-02-28", "locato 2021-03-01→2023-02-28", "sfitto 2023-03-01→…"]);
+  });
+  it("sostituisce i periodi coperti e unisce quelli uguali adiacenti", async () => {
+    await inserisciPeriodo(db, ws, id, "locato", "2020-06-01", "2021-02-28");
+    expect(await leggi(id)).toEqual(["sfitto 2020-01-01→2020-05-31", "locato 2020-06-01→2023-02-28", "sfitto 2023-03-01→…"]);
+  });
+  it("modifica ed elimina", async () => {
+    const r = (await db.select().from(s.statiImmobile).where(eq(s.statiImmobile.immobileId, id))).find((x) => x.stato === "locato")!;
+    await modificaPeriodo(db, ws, r.id, "breve", "2020-06-01", "2022-12-31");
+    expect(await leggi(id)).toEqual(["sfitto 2020-01-01→2020-05-31", "breve 2020-06-01→2022-12-31", "sfitto 2023-03-01→…"]);
+    const b = (await db.select().from(s.statiImmobile).where(eq(s.statiImmobile.immobileId, id))).find((x) => x.stato === "breve")!;
+    await eliminaPeriodo(db, ws, b.id);
+    expect(await leggi(id)).toEqual(["sfitto 2020-01-01→2020-05-31", "sfitto 2023-03-01→…"]);
+  });
+  it("rifiuta una fine precedente all'inizio", async () => {
+    await expect(inserisciPeriodo(db, ws, id, "sfitto", "2024-01-01", "2023-01-01")).rejects.toThrow();
   });
 });

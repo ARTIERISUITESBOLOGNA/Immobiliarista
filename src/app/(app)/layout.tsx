@@ -27,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             titolo: "Patrimonio",
             voci: [
               { href: "/immobili", label: "Immobili" },
+              { href: "/mappa", label: "Mappa" },
               { href: "/titolari", label: "Titolari" },
               { href: "/condomini", label: "Condomini" },
             ],
