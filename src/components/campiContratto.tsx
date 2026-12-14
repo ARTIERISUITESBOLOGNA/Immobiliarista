@@ -1,0 +1,30 @@
+import { Opzioni } from "./ui";
+
+type C = Partial<{
+  profilo: string; tipo: string; dataInizio: string; dataFine: string; regime: string; aliquotaCedolare: number | null;
+  estremiRegistrazione: string | null; dataRegistrazione: string | null; istat: boolean; istatPercentuale: number | null;
+  giornoPagamento: number; cin: string | null; note: string | null;
+}>;
+
+export function CampiContratto({ v }: { v?: C }) {
+  return (
+    <>
+      <label>Profilo<select name="profilo" defaultValue={v?.profilo ?? "lungo"}><Opzioni voci={[["lungo", "Abitativo lungo termine"], ["commerciale", "Commerciale / ufficio"], ["breve", "Locazione turistica breve"]]} /></select></label>
+      <label>Tipo*<input name="tipo" required list="tipi-contratto" defaultValue={v?.tipo ?? ""} placeholder="4+4 libero" /></label>
+      <datalist id="tipi-contratto">
+        {["4+4 libero", "3+2 concordato", "Transitorio", "Transitorio studenti", "6+6 commerciale", "6+6 ufficio", "9+6 alberghiero", "Locazione turistica", "Comodato"].map((t) => <option key={t} value={t} />)}
+      </datalist>
+      <label>Inizio*<input type="date" name="dataInizio" required defaultValue={v?.dataInizio ?? ""} /></label>
+      <label>Fine (vuota per turistico)<input type="date" name="dataFine" defaultValue={v?.dataFine && v.dataFine !== "2099-12-31" ? v.dataFine : ""} /></label>
+      <label>Regime<select name="regime" defaultValue={v?.regime ?? "cedolare"}><Opzioni voci={[["cedolare", "Cedolare secca"], ["ordinario", "Regime ordinario"], ["iva", "Con IVA"]]} /></select></label>
+      <label>Aliquota cedolare (%)<input type="number" step="0.01" name="aliquotaCedolare" defaultValue={v?.aliquotaCedolare ?? 21} /></label>
+      <label>Giorno di pagamento<input type="number" min="1" max="31" name="giornoPagamento" defaultValue={v?.giornoPagamento ?? 5} /></label>
+      <label className="chk"><input type="checkbox" name="istat" defaultChecked={v?.istat} />Aggiornamento ISTAT</label>
+      <label>Percentuale ISTAT<input type="number" step="1" name="istatPercentuale" defaultValue={v?.istatPercentuale ?? 75} /></label>
+      <label>Estremi di registrazione<input name="estremiRegistrazione" defaultValue={v?.estremiRegistrazione ?? ""} /></label>
+      <label>Data di registrazione<input type="date" name="dataRegistrazione" defaultValue={v?.dataRegistrazione ?? ""} /></label>
+      <label>CIN (turistico)<input name="cin" defaultValue={v?.cin ?? ""} /></label>
+      <label className="full">Note<textarea name="note" defaultValue={v?.note ?? ""} /></label>
+    </>
+  );
+}

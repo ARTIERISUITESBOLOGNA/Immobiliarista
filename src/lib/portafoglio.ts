@@ -1,0 +1,69 @@
+/**
+ * Carica in memoria tutti i dati di uno spazio di lavoro.
+ * Un portafoglio privato ha decine di unità, non migliaia: calcolare in memoria
+ * mantiene la logica semplice e testabile (vedi calcoli.ts).
+ */
+import { eq } from "drizzle-orm";
+import type { Db } from "@/db";
+import * as s from "@/db/schema";
+
+type R<T extends { $inferSelect: unknown }> = T["$inferSelect"];
+
+export type Portafoglio = {
+  soggetti: R<typeof s.soggetti>[];
+  alias: R<typeof s.aliasSoggetti>[];
+  immobili: R<typeof s.immobili>[];
+  stati: R<typeof s.statiImmobile>[];
+  unita: R<typeof s.unita>[];
+  catasto: R<typeof s.versioniCatastali>[];
+  quote: R<typeof s.quote>[];
+  mutui: R<typeof s.mutui>[];
+  costi: R<typeof s.costiAcquisto>[];
+  manutenzioni: R<typeof s.manutenzioni>[];
+  valutazioni: R<typeof s.valutazioni>[];
+  condomini: R<typeof s.condomini>[];
+  unitaCondominio: R<typeof s.unitaCondominio>[];
+  amministratori: R<typeof s.amministratori>[];
+  rate: R<typeof s.rateCondominiali>[];
+  esercizi: R<typeof s.esercizi>[];
+  righe: R<typeof s.righeRiparto>[];
+  voci: R<typeof s.vociRiparto>[];
+  inquilini: R<typeof s.inquilini>[];
+  contratti: R<typeof s.contratti>[];
+  contrattiInquilini: R<typeof s.contrattiInquilini>[];
+  canoni: R<typeof s.versioniCanone>[];
+  garanzie: R<typeof s.garanzie>[];
+  note: R<typeof s.noteInquilini>[];
+  prenotazioni: R<typeof s.prenotazioni>[];
+  movimenti: R<typeof s.movimenti>[];
+  scadenze: R<typeof s.scadenze>[];
+  scadenzeChiuse: R<typeof s.scadenzeChiuse>[];
+  parametri: R<typeof s.parametriFiscali>[];
+  documenti: R<typeof s.documenti>[];
+  comunicazioni: R<typeof s.comunicazioni>[];
+};
+
+export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Portafoglio> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const all = (t: any): Promise<any[]> => db.select().from(t).where(eq(t.workspaceId, workspaceId));
+  const [
+    soggetti, alias, immobili, stati, unita, catasto, quote, mutui, costi, manutenzioni, valutazioni,
+    condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini, contratti,
+    contrattiInquilini, canoni, garanzie, note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
+    parametri, documenti, comunicazioni,
+  ] = await Promise.all([
+    all(s.soggetti), all(s.aliasSoggetti), all(s.immobili), all(s.statiImmobile), all(s.unita),
+    all(s.versioniCatastali), all(s.quote), all(s.mutui), all(s.costiAcquisto), all(s.manutenzioni),
+    all(s.valutazioni), all(s.condomini), all(s.unitaCondominio), all(s.amministratori),
+    all(s.rateCondominiali), all(s.esercizi), all(s.righeRiparto), all(s.vociRiparto), all(s.inquilini),
+    all(s.contratti), all(s.contrattiInquilini), all(s.versioniCanone), all(s.garanzie),
+    all(s.noteInquilini), all(s.prenotazioni), all(s.movimenti), all(s.scadenze), all(s.scadenzeChiuse),
+    all(s.parametriFiscali), all(s.documenti), all(s.comunicazioni),
+  ]);
+  return {
+    soggetti, alias, immobili, stati, unita, catasto, quote, mutui, costi, manutenzioni, valutazioni,
+    condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini, contratti,
+    contrattiInquilini, canoni, garanzie, note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
+    parametri, documenti, comunicazioni,
+  };
+}

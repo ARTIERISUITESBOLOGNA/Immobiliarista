@@ -1,0 +1,167 @@
+# Immobiliarista
+
+Gestione del patrimonio immobiliare in un unico posto. Comprende:
+
+- **Immobili:** dati catastali, titolari e quote, costi, valore stimato e storico delle situazioni.
+- **Condomini:** rate, riparti per voce con il riconoscimento della propria unità, amministratori.
+- **Locazioni:** contratti, inquilini, canoni, incassi, garanzie e affitti brevi.
+- **Scadenzario, cash flow e fisco:** IMU e cedolare secca.
+- **Documenti e posta:** caricamento di documenti, lettura della posta da Email e PEC, estrazione automatica dei dati con Claude e conferma manuale.
+
+Fase 1: pensata per essere usata e collaudata sul proprio portafoglio, in locale.
+
+---
+
+## 1. Avvio rapido (sul tuo PC)
+
+Requisiti: **Node.js 20 o superiore** (https://nodejs.org) e Git.
+
+```bash
+git clone https://github.com/ARTIERISUITESBOLOGNA/Immobiliarista.git
+cd Immobiliarista
+git checkout claude/fase-1
+npm install
+npm run dev
+```
+
+Apri **http://localhost:3000** e accedi con l'utente demo:
+
+| Email | Password |
+|---|---|
+| `demo@immobiliarista.local` | `demo1234` |
+
+Al primo avvio:
+
+- il database viene creato da solo nella cartella `data/`, senza installare nulla (PGlite, cioè Postgres incorporato);
+- vengono caricati i **dati dimostrativi**: 10 immobili, 3 titolari, condomini, contratti e documenti di esempio.
+
+Per ripartire da zero, ferma l'app, cancella la cartella `data/` e riavvia.
+
+Per **iniziare con i tuoi dati veri, senza dati demo**:
+
+```bash
+# ferma l'app, poi:
+rm -rf data
+SEED_DEMO=false npm run dev      # su Windows PowerShell: $env:SEED_DEMO="false"; npm run dev
+```
+
+Con `SEED_DEMO=false`, al primo accesso la pagina chiede di **creare il tuo account amministratore** (nome, email, password).
+
+Puoi inserire immobili e contratti già in essere. Una casella, attiva di default, considera già gestite le scadenze passate (canoni incassati, IMU degli anni precedenti), così non compaiono "in ritardo". Se una di queste non lo era davvero, la riapri dallo **Scadenzario** (vista "Tutte, anche fatte").
+
+### Versione ottimizzata (più veloce)
+
+```bash
+npm run build
+COOKIE_INSECURE=true npm start   # COOKIE_INSECURE serve solo se apri l'app in http e non https
+```
+
+---
+
+## 2. Estrazione automatica con Claude (facoltativa)
+
+Serve per leggere PDF di riparti, avvisi di rata, contratti e visure. Senza Claude l'app funziona lo stesso: i documenti si caricano e i dati si inseriscono a mano.
+
+Per abilitarla, scegli **una** delle due strade:
+
+1. **Accesso dal browser (consigliato):** installa la CLI `ant` e lancia `ant auth login`. Serve un account Claude Console, che è diverso dall'account claude.ai. L'app trova le credenziali da sola.
+2. **Chiave API:** crea il file `.env.local` nella cartella del progetto con la riga `ANTHROPIC_API_KEY=...`. Il file è escluso da Git.
+
+Non incollare mai la chiave in chat, in un'issue o in un commit.
+
+Note:
+
+- **Modello:** quello predefinito è `claude-opus-5-5`. Per cambiarlo usa `CLAUDE_MODEL`.
+- **Rifiuti del modello:** è attivo il *fallback lato server*. Se il modello rifiuta una richiesta, l'API ripiega in automatico su un modello alternativo. L'estrazione resta sempre **da confermare**: nulla viene registrato senza il tuo clic.
+- **Costo:** ogni documento estratto è una chiamata all'API, a pagamento sul tuo account Console.
+
+---
+
+## 3. Collegare la posta (Email e PEC)
+
+Vai su **Impostazioni → Caselle di posta → Aggiungi**:
+
+| Casella | Server IMAP | Porta | Password |
+|---|---|---|---|
+| Gmail | `imap.gmail.com` | 993 | **password per app**: Account Google → Sicurezza → Verifica in 2 passaggi → Password per le app |
+| PEC Aruba | `imaps.pec.aruba.it` | 993 | password della casella PEC |
+| Altre PEC | quello indicato dal gestore | 993 | password della casella |
+
+Come funziona:
+
+- **Prova la connessione** verifica i dati prima di salvarli.
+- La password viene salvata **cifrata** nel database.
+- In **Comunicazioni → Controlla la posta** l'app scarica **solo** i messaggi degli amministratori e degli inquilini registrati, riconosciuti dall'indirizzo Email o PEC. Per questo conviene inserire prima gli indirizzi degli amministratori nella scheda condominio.
+- Le PEC vengono aperte dalla busta `postacert.eml`.
+- Gli allegati diventano documenti. Se l'estrazione automatica è attiva, li ritrovi in **Da confermare**.
+
+---
+
+## 4. Cosa provare (percorso consigliato)
+
+1. **Dashboard.** Controlla i KPI e le scadenze in ritardo (nella demo c'è un canone di Studio Villa non incassato). Prova il filtro **Titolare** in alto.
+2. **Immobili → Via Zamboni 40 → Catasto.** C'è la variazione da A/4 ad A/3. Dalla Panoramica scegli una data passata ("Situazione al") per vedere i dati di allora.
+3. **Immobili → una scheda → Condominio.** Mostra le spese per voce (preventivo e consuntivo) estratte dal riparto per la tua unità.
+4. **Condomini → Merulana.** Ha righe del riparto da abbinare ("Bianchi Laura e altri"). Conferma l'abbinamento con *ricorda*: dal riparto successivo il nome verrà riconosciuto da solo.
+5. **Da confermare.** Contiene 2 comunicazioni demo già estratte. Aprile, correggi se serve e conferma: rate e scadenze entrano nello scadenzario.
+6. **Contratti → Nuovo.** Crea un contratto con un nuovo inquilino e il deposito. Poi registra un incasso e un aggiornamento del canone.
+7. **Scadenzario.** Segna una scadenza come fatta, oppure aggiungine una manuale.
+8. **Cash flow e Fisco.** Mostrano i prossimi 12 mesi, l'IMU per quota e titolare, e la cedolare.
+9. **Storico** di un immobile. È la cronologia di tutte le variazioni (catasto, quote, stati, contratti, amministratori).
+
+---
+
+## 5. Variabili di configurazione
+
+Tutte facoltative. Vanno nel file `.env.local`.
+
+| Variabile | A cosa serve | Predefinito |
+|---|---|---|
+| `DATABASE_URL` | Usa un Postgres esterno (es. `postgres://utente:pwd@host:5432/db`) al posto di quello incorporato | non impostata: PGlite in `data/db` |
+| `PGLITE_DIR` | Cartella del database incorporato (`memory://` = solo in memoria) | `data/db` |
+| `SEED_DEMO` | `false` = nessun dato dimostrativo al primo avvio | `true` |
+| `APP_SECRET` | Chiave per cifrare le password IMAP. **In produzione impostala** e conservala: se la perdi, le password salvate vanno reinserite | generata in `data/secret.key` |
+| `UPLOAD_DIR` | Dove salvare i documenti caricati | `data/uploads` |
+| `CLAUDE_MODEL` | Modello per l'estrazione | `claude-opus-5-5` |
+| `ANTHROPIC_API_KEY` | Chiave API, in alternativa a `ant auth login` | non impostata |
+| `OGGI` | Simula la data odierna (`AAAA-MM-GG`), utile per i test | data reale |
+| `COOKIE_INSECURE` | `true` per usare `npm start` in http | non impostata |
+
+**Backup:** copia la cartella `data/`, che contiene database, documenti e chiave, con l'app ferma.
+
+---
+
+## 6. Comandi per sviluppatori
+
+```bash
+npm test             # test automatici (calcoli IMU/cedolare, storico, scadenze, abbinamenti, sicurezza)
+npm run typecheck    # controllo dei tipi
+npm run db:generate  # genera una nuova migrazione dopo una modifica a src/db/schema.ts
+npm run db:migrate   # applica le migrazioni (avviene anche in automatico all'avvio)
+```
+
+Le tecnologie usate sono Next.js 16 (App Router e server actions), React 19, Drizzle ORM, PGlite/Postgres, imapflow + mailparser e Anthropic SDK.
+
+Struttura:
+
+```
+src/db/            schema, connessione, dati demo
+src/lib/           logica di dominio (calcoli.ts, storico.ts, portafoglio.ts, posta.ts, estrazione.ts, ...)
+src/app/(app)/     pagine e azioni (cartella azioni/)
+src/components/    componenti dell'interfaccia
+drizzle/           migrazioni SQL
+```
+
+---
+
+## 7. Limiti noti (Fase 1)
+
+- **Calcoli fiscali indicativi.** IMU: rendita × 1,05 × moltiplicatore × aliquota, con aliquota per immobile e abitazione principale esente (escluse A/1, A/8, A/9). Cedolare: 21% o 10% sul canone da contratto. Non sostituiscono il commercialista: niente detrazioni, IRPEF ordinaria o IRES per le società.
+- **Cash flow** basato sui canoni da contratto e sugli incassi registrati: non c'è collegamento con la banca. Il rendimento non ipotizza rinnovi, quindi un contratto in scadenza nei prossimi 12 mesi lo abbassa.
+- **Valore OMI automatico** non ancora disponibile: per ora il valore si inserisce a mano.
+- **Non ancora collaudati dal vivo:**
+  - l'estrazione con l'API Claude, perché nell'ambiente di sviluppo il servizio non era raggiungibile;
+  - la lettura IMAP su caselle reali.
+
+  Sono stati provati con dati simulati e controlli di errore. Segnala qualsiasi anomalia.
+- Un utente amministratore per installazione. I ruoli (editor, lettura, commercialista) esistono, ma la gestione multi-utente e multi-cliente è prevista per la versione SaaS.
