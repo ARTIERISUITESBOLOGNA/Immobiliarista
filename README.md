@@ -135,6 +135,7 @@ Tutte facoltative. Vanno nel file `.env.local`.
 | `SEED_DEMO` | `false` = nessun dato dimostrativo al primo avvio | `true` |
 | `APP_SECRET` | Chiave per cifrare le password IMAP. **In produzione impostala** e conservala: se la perdi, le password salvate vanno reinserite | generata in `data/secret.key` |
 | `UPLOAD_DIR` | Dove salvare i documenti caricati | `data/uploads` |
+| `LIMITE_CARICAMENTO` | Dimensione massima di un caricamento (tutti i file inviati insieme), es. `500mb` | `200mb` |
 | `ESTRAZIONE` | Motore di lettura: `locale` (Ollama), `claude` (a pagamento) o `nessuna` | `locale` |
 | `OLLAMA_MODEL` | Modello locale | `qwen2.5vl:7b` |
 | `OLLAMA_URL` | Indirizzo di Ollama | `http://127.0.0.1:11434` |
