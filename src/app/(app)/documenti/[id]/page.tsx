@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contesto } from "@/lib/contesto";
 import { SchemaEstrazione } from "@/lib/estrazione";
-import { claudeConfigurato } from "@/lib/claude-stato";
+import { statoLettura } from "@/lib/estrazione";
+import { AggiornaAutomatico } from "@/components/AggiornaAutomatico";
 import { immobileDiUnita, proponiAbbinamento } from "@/lib/calcoli";
 import { euroC, data, et } from "@/lib/formato";
 import { Card, Messaggio, Opzioni, Tag, Testata } from "@/components/ui";
@@ -32,7 +33,7 @@ export default async function Documento({ params, searchParams }: { params: Prom
   const com = d.comunicazioneId ? p.comunicazioni.find((c) => c.id === d.comunicazioneId) : undefined;
   const parsed = d.estrazione ? SchemaEstrazione.safeParse(d.estrazione) : null;
   const est = parsed?.success ? parsed.data : null;
-  const claude = claudeConfigurato();
+  const lettura = await statoLettura();
   const condominioId = d.condominioId ?? (est?.condominio ? p.condomini.find((c) => c.nome.toLowerCase().includes(est.condominio!.toLowerCase().replace(/^condominio\s+/, "")))?.id : undefined);
   const unitaCond = condominioId ? p.unitaCondominio.filter((uc) => uc.condominioId === condominioId) : [];
   const nomeUnita = (uid: string) => `${immobileDiUnita(p, uid)?.nome ?? ""} · ${p.unita.find((u) => u.id === uid)?.etichetta ?? ""}`;
@@ -176,8 +177,9 @@ export default async function Documento({ params, searchParams }: { params: Prom
             </div>
           </Card>
           <Card titolo="Lettura automatica">
-            <p className="sub" style={{ marginTop: 0 }}>{claude.ok ? `Claude configurato (${claude.come}).` : "Claude non configurato: vedi Impostazioni."}</p>
-            <form action={rileggiDocumento}><Ritorno a={ritorno} /><input type="hidden" name="id" value={id} /><Invia className="btn ghost">{d.estrazione ? "Rileggi con Claude" : "Leggi con Claude"}</Invia></form>
+            <p className="sub" style={{ marginTop: 0 }}>{lettura.ok ? `Lettura con ${lettura.descrizione}.` : lettura.problema}</p>
+            <AggiornaAutomatico attivo={d.statoEstrazione === "in_corso"} />
+            <form action={rileggiDocumento}><Ritorno a={ritorno} /><input type="hidden" name="id" value={id} /><Invia className="btn ghost">{d.statoEstrazione === "in_corso" ? "Rileggi (se bloccato)" : d.estrazione ? "Rileggi" : "Leggi automaticamente"}</Invia></form>
             {est && d.statoEstrazione !== "da_confermare" && (
               <details className="mt"><summary className="link">Dati letti (tecnico)</summary><pre className="json">{JSON.stringify(est, null, 2)}</pre></details>
             )}

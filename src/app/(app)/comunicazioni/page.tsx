@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { contesto } from "@/lib/contesto";
-import { claudeConfigurato } from "@/lib/claude-stato";
+import { statoLettura } from "@/lib/estrazione";
+import { AggiornaAutomatico } from "@/components/AggiornaAutomatico";
 import { data, et } from "@/lib/formato";
 import { Card, Messaggio, Tag, Testata, Vuoto } from "@/components/ui";
 import { Ritorno } from "@/components/campi";
@@ -23,7 +24,7 @@ export default async function DaConfermare({ searchParams }: { searchParams: Pro
     .select({ nome: schema.casellePosta.nome, ultimaSync: schema.casellePosta.ultimaSync, ultimoErrore: schema.casellePosta.ultimoErrore })
     .from(schema.casellePosta)
     .where(eq(schema.casellePosta.workspaceId, ws));
-  const claude = claudeConfigurato();
+  const lettura = await statoLettura();
   const docPerCom = new Map(p.documenti.filter((d) => d.comunicazioneId).map((d) => [d.comunicazioneId!, d]));
 
   return (
@@ -40,7 +41,8 @@ export default async function DaConfermare({ searchParams }: { searchParams: Pro
       />
       <Messaggio sp={sp} />
       {!caselle.length && <div className="avviso">Nessuna casella collegata. Aggiungi Gmail o PEC in <Link href="/impostazioni">Impostazioni</Link>, oppure carica i documenti a mano da <Link href="/documenti">Documenti</Link>.</div>}
-      {!claude.ok && <div className="avviso">Claude non è configurato: la posta si importa ma i dati non vengono letti automaticamente. Vedi <Link href="/impostazioni">Impostazioni</Link>.</div>}
+      {!lettura.ok && <div className="avviso">{lettura.problema} La posta si importa comunque, ma i dati vanno inseriti a mano. Vedi <Link href="/impostazioni">Impostazioni</Link>.</div>}
+      <AggiornaAutomatico attivo={p.documenti.some((d) => d.statoEstrazione === "in_corso")} />
       {caselle.map((c) => c.ultimoErrore && <div key={c.nome} className="avviso err">{c.nome}: {c.ultimoErrore}</div>)}
 
       <div className="grid">

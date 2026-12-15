@@ -1,11 +1,13 @@
 "use server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as s from "@/db/schema";
 import { f } from "@/lib/contesto";
 import { esegui, richiesto } from "@/lib/azione";
 import { salvaFile, eliminaFile, mimeDa } from "@/lib/archivio";
 import { SchemaEstrazione } from "@/lib/estrazione";
-import { estraiDocumento, applicaRiparto } from "@/lib/servizi-documenti";
+import { applicaRiparto } from "@/lib/servizi-documenti";
+import { accodaEstrazione } from "@/lib/coda-estrazione";
+import { verificaEstrazione } from "@/lib/estrazione";
 import { nuovaVersione } from "@/lib/storico";
 
 export async function caricaDocumento(fd: FormData) {
@@ -25,19 +27,23 @@ export async function caricaDocumento(fd: FormData) {
       ids.push(d.id);
     }
     if (!leggi) return `${files.length === 1 ? "Documento caricato" : `${files.length} documenti caricati`}.`;
-    const esiti = [];
-    for (const id of ids) esiti.push(await estraiDocumento(db, ws, id));
-    const errori = esiti.filter((e) => e !== "ok");
-    if (ids.length === 1) return { vai: `/documenti/${ids[0]}`, msg: errori[0] ? `Documento caricato, ma non letto: ${errori[0]}` : "Dati letti: controllali e conferma.", avviso: !!errori[0] };
-    return errori.length ? `Caricati ${ids.length} documenti; ${errori.length} non letti automaticamente.` : `Caricati e letti ${ids.length} documenti: li trovi in "Da confermare".`;
+    const problema = await verificaEstrazione();
+    if (problema) {
+      await db.update(s.documenti).set({ statoEstrazione: "nessuna", erroreEstrazione: problema }).where(and(eq(s.documenti.workspaceId, ws), inArray(s.documenti.id, ids)));
+      return { vai: ids.length === 1 ? `/documenti/${ids[0]}` : undefined, msg: `${ids.length === 1 ? "Documento caricato, ma non letto" : `${ids.length} documenti caricati, ma non letti`}: ${problema}`, avviso: true };
+    }
+    await accodaEstrazione(db, ws, ids);
+    const msg = `${ids.length === 1 ? "Documento caricato" : `${ids.length} documenti caricati`}: lettura automatica in corso (da pochi secondi a qualche minuto). Il risultato arriva in "Da confermare".`;
+    return ids.length === 1 ? { vai: `/documenti/${ids[0]}`, msg } : msg;
   });
 }
 
 export async function rileggiDocumento(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    const r = await estraiDocumento(db, ws, f.s(fd, "id"));
-    if (r !== "ok") throw new Error(r);
-    return "Dati letti: controllali e conferma.";
+    const problema = await verificaEstrazione();
+    if (problema) throw new Error(problema);
+    await accodaEstrazione(db, ws, [f.s(fd, "id")]);
+    return "Lettura avviata: la pagina si aggiorna da sola quando è pronta.";
   });
 }
 

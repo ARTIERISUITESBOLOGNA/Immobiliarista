@@ -7,7 +7,8 @@ import type { Db } from "@/db";
 import { decifra } from "./sicurezza";
 import { salvaFile, mimeDa } from "./archivio";
 import { caricaPortafoglio } from "./portafoglio";
-import { estraiDocumento } from "./servizi-documenti";
+import { accodaEstrazione } from "./coda-estrazione";
+import { verificaEstrazione } from "./estrazione";
 import { aggiungiGiorni, oggi } from "./date";
 
 /**
@@ -134,11 +135,10 @@ export async function sincronizza(db: Db, casella: Casella, opzioni: { giorniIni
     await client.logout().catch(() => {});
     await db.update(s.casellePosta).set({ ultimoUid: maxUid || null, ultimaSync: new Date(), ultimoErrore: esito.errori[0] ?? null }).where(and(eq(s.casellePosta.id, casella.id), eq(s.casellePosta.workspaceId, ws)));
   }
-  if (opzioni.leggiConClaude !== false) {
-    for (const id of nuoviDoc) {
-      const r = await estraiDocumento(db, ws, id);
-      if (r !== "ok" && !esito.errori.includes(r)) esito.errori.push(r);
-    }
+  if (opzioni.leggiConClaude !== false && nuoviDoc.length) {
+    const problema = await verificaEstrazione();
+    if (problema) esito.errori.push(problema);
+    else await accodaEstrazione(db, ws, nuoviDoc);
   }
   return esito;
 }

@@ -48,7 +48,7 @@ export function CaricaDocumento({ ritorno, collega, label }: { ritorno: string; 
         <label className="full">File (PDF, immagini, testo; anche più di uno)<input type="file" name="file" multiple required accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.eml" /></label>
         <label>Tipo<select name="tipo"><option value="">—</option>{TIPI_DOCUMENTO.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label>Scadenza del documento<input type="date" name="scadenza" /></label>
-        <label className="chk"><input type="checkbox" name="estrai" defaultChecked />Leggi i dati con Claude</label>
+        <label className="chk"><input type="checkbox" name="estrai" defaultChecked />Leggi i dati automaticamente</label>
         <div className="act"><Invia>Carica</Invia></div>
       </form>
     </Aggiungi>

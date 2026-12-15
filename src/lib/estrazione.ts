@@ -3,12 +3,22 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
+import { estraiLocale, MODELLO_LOCALE, OllamaNonDisponibile, statoOllama } from "./estrazione-locale";
+
 /**
- * Lettura automatica dei documenti con Claude.
- * Il risultato non modifica mai i dati da solo: finisce in "Da confermare" e l'utente lo conferma.
+ * Lettura automatica dei documenti. Il risultato non modifica mai i dati da solo:
+ * finisce in "Da confermare" e l'utente lo conferma.
  *
- * Credenziali: sul proprio PC `ant auth login` (consigliato) oppure la variabile ANTHROPIC_API_KEY.
+ * Motore (variabile ESTRAZIONE):
+ * - "locale" (predefinito): modello open source sul proprio computer con Ollama, gratuito.
+ * - "claude": Claude via API (a pagamento); credenziali con `ant auth login` o ANTHROPIC_API_KEY.
+ * - "nessuna": lettura automatica disattivata.
  */
+export type Motore = "locale" | "claude" | "nessuna";
+export function motoreEstrazione(): Motore {
+  const m = process.env.ESTRAZIONE;
+  return m === "claude" || m === "nessuna" ? m : "locale";
+}
 
 const MODELLO = process.env.CLAUDE_MODEL ?? "claude-opus-5-5";
 
@@ -104,6 +114,20 @@ function client() {
 export type Sorgente = { mime: string; dati: Buffer; nome: string } | { testo: string; nome: string };
 
 export async function estrai(sorgenti: Sorgente[], contesto?: string): Promise<Estrazione> {
+  const motore = motoreEstrazione();
+  if (motore === "nessuna") throw new EstrazioneNonDisponibile("Lettura automatica disattivata: inserisci i dati a mano.");
+  if (motore === "locale") {
+    try {
+      return await estraiLocale(SchemaEstrazione, ISTRUZIONI, sorgenti, `${contesto ? contesto + "\n\n" : ""}Estrai i dati di questo documento.`);
+    } catch (e) {
+      if (e instanceof OllamaNonDisponibile) throw new EstrazioneNonDisponibile(e.message);
+      throw e;
+    }
+  }
+  return estraiClaude(sorgenti, contesto);
+}
+
+async function estraiClaude(sorgenti: Sorgente[], contesto?: string): Promise<Estrazione> {
   const contenuto: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
   for (const s of sorgenti) {
     if ("testo" in s) {
@@ -145,4 +169,27 @@ export async function estrai(sorgenti: Sorgente[], contesto?: string): Promise<E
   if (risposta.stop_reason === "max_tokens") throw new Error("Documento troppo lungo per una sola lettura: dividilo in parti più piccole.");
   if (!risposta.parsed_output) throw new Error("Risposta di Claude non leggibile.");
   return risposta.parsed_output;
+}
+
+/** null se la lettura automatica è pronta, altrimenti il motivo (da mostrare all'utente). */
+export async function verificaEstrazione(): Promise<string | null> {
+  const motore = motoreEstrazione();
+  if (motore === "nessuna") return "Lettura automatica disattivata: inserisci i dati a mano.";
+  if (motore === "claude") {
+    const { claudeConfigurato } = await import("./claude-stato");
+    return claudeConfigurato().ok ? null : "Claude non è configurato (vedi Impostazioni).";
+  }
+  const st = await statoOllama();
+  if (!st.attivo) return "Lettura automatica non attiva: apri l'app Ollama sul computer (vedi Impostazioni).";
+  if (!st.modello) return `Modello ${MODELLO_LOCALE} non installato: nel Terminale esegui "ollama pull ${MODELLO_LOCALE}".`;
+  return null;
+}
+
+/** Stato della lettura automatica, per le pagine. */
+export async function statoLettura(): Promise<{ ok: boolean; motore: Motore; descrizione: string; problema: string | null }> {
+  const motore = motoreEstrazione();
+  const problema = await verificaEstrazione();
+  const descrizione =
+    motore === "locale" ? `modello locale ${MODELLO_LOCALE} con Ollama (gratuito, sul tuo computer)` : motore === "claude" ? "Claude (API a pagamento)" : "disattivata";
+  return { ok: !problema, motore, descrizione, problema };
 }

@@ -6,7 +6,7 @@ Gestione del patrimonio immobiliare in un unico posto. Comprende:
 - **Condomini:** rate, riparti per voce con il riconoscimento della propria unità, amministratori.
 - **Locazioni:** contratti, inquilini, canoni, incassi, garanzie e affitti brevi.
 - **Scadenzario, cash flow e fisco:** IMU e cedolare secca.
-- **Documenti e posta:** caricamento di documenti, lettura della posta da Email e PEC, estrazione automatica dei dati con Claude e conferma manuale.
+- **Documenti e posta:** caricamento di documenti, lettura della posta da Email e PEC, lettura automatica dei dati con un modello open source locale (gratuito) e conferma manuale.
 
 Fase 1: pensata per essere usata e collaudata sul proprio portafoglio, in locale.
 
@@ -58,22 +58,29 @@ COOKIE_INSECURE=true npm start   # COOKIE_INSECURE serve solo se apri l'app in h
 
 ---
 
-## 2. Estrazione automatica con Claude (facoltativa)
+## 2. Lettura automatica dei documenti (facoltativa, gratuita)
 
-Serve per leggere PDF di riparti, avvisi di rata, contratti e visure. Senza Claude l'app funziona lo stesso: i documenti si caricano e i dati si inseriscono a mano.
+Serve a leggere riparti, avvisi di rata, contratti e visure (PDF digitali, scansioni e foto) e a proporre i dati da confermare. Usa un **modello open source che gira sul tuo computer** tramite [Ollama](https://ollama.com): nessun costo, nessun account e i documenti non escono dal computer.
 
-Per abilitarla, scegli **una** delle due strade:
+1. Installa Ollama da https://ollama.com/download e aprilo.
+2. Nel Terminale scarica il modello (circa 6 GB, una volta sola):
+   ```bash
+   ollama pull qwen2.5vl:7b
+   ```
+3. In **Impostazioni** lo stato diventa "Attiva".
 
-1. **Accesso dal browser (consigliato):** installa la CLI `ant` e lancia `ant auth login`. Serve un account Claude Console, che è diverso dall'account claude.ai. L'app trova le credenziali da sola.
-2. **Chiave API:** crea il file `.env.local` nella cartella del progetto con la riga `ANTHROPIC_API_KEY=...`. Il file è escluso da Git.
+Requisiti consigliati: Mac con chip Apple (M1 o successivi) e 16 GB di memoria. Tieni Ollama aperto quando usi l'app.
 
-Non incollare mai la chiave in chat, in un'issue o in un commit.
+Come funziona:
 
-Note:
+- **PDF digitali:** si legge il testo, da pochi secondi a un minuto.
+- **Scansioni e foto:** le pagine vengono "guardate" dal modello come immagini. È più lento e legge le prime 6 pagine scansionate.
+- **Lettura in sottofondo:** puoi continuare a lavorare, e la pagina si aggiorna da sola quando il risultato è in "Da confermare".
+- **Controlla sempre:** la precisione è inferiore a un servizio a pagamento, quindi verifica i dati prima di confermare. Nulla viene registrato senza il tuo clic.
 
-- **Modello:** quello predefinito è `claude-opus-5-5`. Per cambiarlo usa `CLAUDE_MODEL`.
-- **Rifiuti del modello:** è attivo il *fallback lato server*. Se il modello rifiuta una richiesta, l'API ripiega in automatico su un modello alternativo. L'estrazione resta sempre **da confermare**: nulla viene registrato senza il tuo clic.
-- **Costo:** ogni documento estratto è una chiamata all'API, a pagamento sul tuo account Console.
+Senza Ollama l'app funziona lo stesso: i documenti si caricano e i dati si inseriscono a mano.
+
+**In alternativa, a pagamento:** con `ESTRAZIONE=claude` nel file `.env.local` si usa Claude via API, con `ant auth login` o `ANTHROPIC_API_KEY`. È più preciso ma ha costi a consumo.
 
 ---
 
@@ -128,7 +135,11 @@ Tutte facoltative. Vanno nel file `.env.local`.
 | `SEED_DEMO` | `false` = nessun dato dimostrativo al primo avvio | `true` |
 | `APP_SECRET` | Chiave per cifrare le password IMAP. **In produzione impostala** e conservala: se la perdi, le password salvate vanno reinserite | generata in `data/secret.key` |
 | `UPLOAD_DIR` | Dove salvare i documenti caricati | `data/uploads` |
-| `CLAUDE_MODEL` | Modello per l'estrazione | `claude-opus-5-5` |
+| `ESTRAZIONE` | Motore di lettura: `locale` (Ollama), `claude` (a pagamento) o `nessuna` | `locale` |
+| `OLLAMA_MODEL` | Modello locale | `qwen2.5vl:7b` |
+| `OLLAMA_URL` | Indirizzo di Ollama | `http://127.0.0.1:11434` |
+| `OLLAMA_MAX_PAGINE` | Pagine scansionate lette per documento | `6` |
+| `CLAUDE_MODEL` | Modello Claude, solo con `ESTRAZIONE=claude` | `claude-opus-5-5` |
 | `NOMINATIM_URL` | Servizio per trovare le coordinate dagli indirizzi | OpenStreetMap pubblico |
 | `ANTHROPIC_API_KEY` | Chiave API, in alternativa a `ant auth login` | non impostata |
 | `OGGI` | Simula la data odierna (`AAAA-MM-GG`), utile per i test | data reale |
@@ -167,7 +178,7 @@ drizzle/           migrazioni SQL
 - **Cash flow** basato sui canoni da contratto e sugli incassi registrati: non c'è collegamento con la banca. Il rendimento non ipotizza rinnovi, quindi un contratto in scadenza nei prossimi 12 mesi lo abbassa.
 - **Valore OMI automatico** non ancora disponibile: per ora il valore si inserisce a mano.
 - **Non ancora collaudati dal vivo:**
-  - l'estrazione con l'API Claude, perché nell'ambiente di sviluppo il servizio non era raggiungibile;
+  - la lettura con il modello locale reale (provata con un servizio simulato: PDF digitali, scansioni e foto arrivano correttamente al modello, ma la qualità della lettura va verificata sui tuoi documenti);
   - la lettura IMAP su caselle reali.
 
   Sono stati provati con dati simulati e controlli di errore. Segnala qualsiasi anomalia.

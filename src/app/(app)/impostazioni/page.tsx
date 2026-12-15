@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { contesto } from "@/lib/contesto";
 import { schema } from "@/db";
-import { claudeConfigurato } from "@/lib/claude-stato";
+import { statoLettura } from "@/lib/estrazione";
+import { MODELLO_LOCALE } from "@/lib/estrazione-locale";
 import { PRESET } from "@/lib/posta";
 import { Aggiungi, Card, Messaggio, Opzioni, Tag, Testata, Vuoto } from "@/components/ui";
 import { Ritorno } from "@/components/campi";
@@ -19,7 +20,7 @@ export default async function Impostazioni({ searchParams }: { searchParams: Pro
   const { p, db, ws, utente, oggi } = await contesto();
   const caselle = await db.select().from(schema.casellePosta).where(eq(schema.casellePosta.workspaceId, ws));
   const utenti = await db.select().from(schema.utenti).where(eq(schema.utenti.workspaceId, ws));
-  const claude = claudeConfigurato();
+  const lettura = await statoLettura();
   const admin = utente.ruolo === "admin";
 
   return (
@@ -27,19 +28,23 @@ export default async function Impostazioni({ searchParams }: { searchParams: Pro
       <Testata titolo="Impostazioni" />
       <Messaggio sp={sp} />
       <div className="grid">
-        <Card titolo="Lettura automatica dei documenti (Claude)">
-          {claude.ok ? (
-            <p><Tag tono="o">Attiva</Tag> Credenziale trovata: {claude.come}.</p>
+        <Card titolo="Lettura automatica dei documenti">
+          {lettura.ok ? (
+            <p><Tag tono="o">Attiva</Tag> Lettura con {lettura.descrizione}.</p>
           ) : (
+            <p><Tag tono="m">Non attiva</Tag> {lettura.problema?.replace(" (vedi Impostazioni)", "")} Senza lettura automatica i documenti si caricano comunque, ma i dati vanno inseriti a mano.</p>
+          )}
+          {lettura.motore === "locale" && (
             <>
-              <p><Tag tono="m">Non configurata</Tag> Senza credenziale i documenti si caricano comunque, ma i dati vanno inseriti a mano.</p>
+              <h3>Come attivarla (una volta sola, gratis)</h3>
               <ol className="sub">
-                <li>Sul computer dove gira l&apos;app, nel terminale: <code>ant auth login</code> (accesso dal browser con un account Claude Console), poi riavvia l&apos;app.</li>
-                <li>In alternativa crea una chiave API nella Claude Console e avvia l&apos;app con la variabile <code>ANTHROPIC_API_KEY</code> (nel file <code>.env.local</code>).</li>
+                <li>Scarica e installa <b>Ollama</b> da <a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com/download</a> (versione per Mac), poi aprilo: compare un&apos;icona nella barra in alto.</li>
+                <li>Nel Terminale scarica il modello (circa 6 GB, una volta sola): <code>ollama pull {MODELLO_LOCALE}</code></li>
+                <li>Ricarica questa pagina: lo stato diventa &quot;Attiva&quot;.</li>
               </ol>
+              <p className="note">Il modello gira sul tuo computer: i documenti non vengono inviati a nessuno. Un PDF digitale si legge in pochi secondi o un minuto; una scansione richiede di più (vengono lette le prime {process.env.OLLAMA_MAX_PAGINE ?? 6} pagine). La precisione è inferiore a un servizio a pagamento: controlla sempre i dati prima di confermare. Tieni Ollama aperto quando usi l&apos;app.</p>
             </>
           )}
-          <p className="note">I documenti vengono inviati a Claude solo quando scegli &quot;Leggi con Claude&quot; o quando la posta importa nuovi messaggi. Se il modello principale rifiuta un documento, il servizio riprova da solo con un modello di riserva.</p>
         </Card>
 
         <Card titolo="Caselle di posta (Gmail, PEC)">

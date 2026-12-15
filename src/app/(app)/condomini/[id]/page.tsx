@@ -124,7 +124,7 @@ export default async function Condominio({ params, searchParams }: { params: Pro
 
         <section id="riparti">
           <Card titolo="Riparti (preventivi e consuntivi)">
-            <p className="note" style={{ marginTop: 0 }}>Carica il PDF del riparto qui sotto con &quot;Leggi i dati con Claude&quot;: le righe vengono abbinate alle tue unità per nome e scala/interno/millesimi. La prima volta confermi tu; dopo il nome viene ricordato.</p>
+            <p className="note" style={{ marginTop: 0 }}>Carica il PDF del riparto qui sotto con &quot;Leggi i dati automaticamente&quot;: le righe vengono abbinate alle tue unità per nome e scala/interno/millesimi. La prima volta confermi tu; dopo il nome viene ricordato.</p>
             {esercizi.length === 0 && <Vuoto>Nessun riparto.</Vuoto>}
             {esercizi.map((e) => {
               const righe = p.righe.filter((r) => r.esercizioId === e.id);
