@@ -118,6 +118,16 @@ Come funziona:
 10. **Periodi.** Nella Panoramica di un immobile, la card "Periodi" elenca i periodi locato, sfitto, uso proprio, ecc. Puoi aggiungerne uno con date dal/al (anche nel passato), modificarlo o eliminarlo: un periodo sovrapposto accorcia o divide quelli esistenti. I contratti **non** cambiano i periodi da soli; lo fanno solo se spunti la casella apposita.
 11. **Mappa.** Mostra tutti gli immobili, con il colore del punto per stato e i filtri per stato, categoria catastale e tipologia; il titolare si sceglie in alto. Trascina un punto per correggerne la posizione, oppure usa "Posiziona a mano" per gli indirizzi non trovati.
 
+### Importare molti dati da CSV (anche compilati da un LLM)
+
+Menu **Archivio → Importa CSV**. Ci sono quattro modelli: **Immobili e catasto**, **Condomini e amministratori**, **Rate condominiali** e **Riparti per voce**.
+
+1. **Copia istruzioni per LLM** e incollale nel tuo LLM insieme ai documenti (visure, atti, riparti), oppure scarica il **modello** e compilalo con Excel.
+2. Carica il file oppure incolla la risposta dell'LLM: viene letto solo il blocco CSV. Poi premi **Anteprima**, che segnala gli errori riga per riga senza salvare nulla.
+3. Per ciò che esiste già scegli **Salta**, **Aggiorna** o **Crea comunque**. Aggiorna corregge i dati attuali; con `catasto_dal`, `quote_dal` o `amministratore_dal` successivi crea invece una nuova situazione nello storico. Premi **Importa**: si salva tutto insieme o niente.
+
+I titolari non vengono creati dal CSV: se un titolare non è nell'app, l'unità viene importata senza quote e la titolarità va inserita a mano. Ordine consigliato: titolari, immobili, condomini, rate, riparti.
+
 ### Mappa e privacy
 
 La posizione degli immobili viene cercata su **OpenStreetMap** (Nominatim). Viene inviato solo l'indirizzo dell'immobile, mai nomi, quote o importi: alla creazione, quando cambi indirizzo e con il pulsante "Trova posizioni dagli indirizzi". Anche lo sfondo della mappa viene scaricato da OpenStreetMap. Una posizione spostata a mano non viene più ricalcolata.

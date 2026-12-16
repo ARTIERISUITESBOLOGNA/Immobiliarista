@@ -50,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             titolo: "Archivio",
             voci: [
               { href: "/documenti", label: "Documenti" },
+              { href: "/importa", label: "Importa CSV" },
               { href: "/impostazioni", label: "Impostazioni" },
             ],
           },

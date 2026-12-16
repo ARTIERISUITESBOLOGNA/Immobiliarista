@@ -23,6 +23,7 @@ export default async function Immobili({ searchParams }: { searchParams: Promise
         azioni={
           <>
             <SceltaTitolare soggetti={p.soggetti} attuale={titolare} />
+            <Link className="btn ghost" href="/importa" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Importa CSV</Link>
             <Link className="btn" href="/immobili/nuovo" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nuovo immobile</Link>
           </>
         }

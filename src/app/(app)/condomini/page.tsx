@@ -15,7 +15,7 @@ export default async function Condomini({ searchParams }: { searchParams: Promis
   const anno = oggi.slice(0, 4);
   return (
     <>
-      <Testata titolo="Condomini" sotto="Amministratori, rate e riparti per voce" />
+      <Testata titolo="Condomini" sotto="Amministratori, rate e riparti per voce" azioni={<Link className="btn ghost" href="/importa" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Importa CSV</Link>} />
       <Messaggio sp={sp} />
       <Card>
         {p.condomini.length ? (
