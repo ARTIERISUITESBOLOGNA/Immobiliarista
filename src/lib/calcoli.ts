@@ -6,6 +6,9 @@
  * (vedi README, sezione "Calcoli fiscali").
  */
 import type { Portafoglio } from "./portafoglio";
+import { fineContratto, tappeContratto, regolaRinnovo } from "./rinnovi";
+import { oggi as oggiIso } from "./date";
+import { data as dataIt } from "./formato";
 import {
   aggiungiGiorni,
   aggiungiMesi,
@@ -72,8 +75,7 @@ export function canoneAl(p: P, contrattoId: string, data: string): number {
 }
 
 export function contrattoAttivoAl(c: Contratto, data: string): boolean {
-  const fine = c.cessatoIl ?? c.dataFine;
-  return c.dataInizio <= data && fine >= data;
+  return c.dataInizio <= data && fineContratto(c) >= data;
 }
 
 export function inquiliniDiContratto(p: P, contrattoId: string, data?: string) {
@@ -170,8 +172,7 @@ export function imuAnno(p: P, anno: number, soggettoId?: string | null): RigaImu
 
 export function canoniMese(p: P, c: Contratto, mese: string): number {
   const [inizio, fine] = limitiMese(mese);
-  const fineContratto = c.cessatoIl ?? c.dataFine;
-  if (c.dataInizio > fine || fineContratto < inizio) return 0;
+  if (c.dataInizio > fine || fineContratto(c) < inizio) return 0;
   return canoneAl(p, c.id, c.dataInizio > inizio ? c.dataInizio : inizio);
 }
 
@@ -243,7 +244,7 @@ export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
   for (const c of p.contratti) {
     if (c.profilo === "breve") continue;
     const imm = immDiUnita(c.unitaId);
-    const fine = c.cessatoIl ?? c.dataFine;
+    const fine = fineContratto(c);
     const ultimo = fine < a ? fine : a;
     const nomi = inquiliniDiContratto(p, c.id).filter((x) => x.ruolo === "conduttore").map((x) => x.inquilino.nome);
     for (const m of mesi(c.dataInizio.slice(0, 7), ultimo.slice(0, 7))) {
@@ -261,9 +262,16 @@ export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
     }
     // Fine contratto e disdetta
     if (c.stato === "attivo") {
-      const preavvisoMesi = c.profilo === "commerciale" ? 12 : 6;
-      add({ chiave: `disdetta:${c.id}:${c.dataFine}`, data: aggiungiMesi(c.dataFine, -preavvisoMesi), titolo: `Termine per l'eventuale disdetta (${preavvisoMesi} mesi prima della scadenza)`, categoria: "Locazioni", importo: null, entrata: false, immobileId: imm?.id ?? null, link: `/contratti/${c.id}` });
-      add({ chiave: `fine:${c.id}:${c.dataFine}`, data: c.dataFine, titolo: "Scadenza contratto: rinnovo o cessazione", categoria: "Locazioni", importo: null, entrata: false, immobileId: imm?.id ?? null, link: `/contratti/${c.id}` });
+      // Scadenze con i rinnovi taciti: quelle fino alla data di fine scritta e quelle future (i rinnovi già avvenuti non servono più).
+      const regola = regolaRinnovo(c);
+      const comune = { categoria: "Locazioni", importo: null, entrata: false, immobileId: imm?.id ?? null, link: `/contratti/${c.id}` } as const;
+      for (const t of tappeContratto(c, a, regola)) {
+        if (t.data > c.dataFine && t.data < oggiIso()) continue;
+        const quando = `${regola.preavvisoMesi} mesi prima della scadenza del ${dataIt(t.data)}`;
+        if (t.tipo === "prima") add({ ...comune, chiave: `disdetta:${c.id}:${t.data}`, data: t.entro, titolo: `Termine per l'eventuale diniego di rinnovo alla prima scadenza, solo per i motivi di legge (${quando})` });
+        else if (t.tipo === "libera") add({ ...comune, chiave: `disdetta:${c.id}:${t.data}`, data: t.entro, titolo: `Termine per l'eventuale disdetta (${quando}); altrimenti rinnovo tacito` });
+        add({ ...comune, chiave: `fine:${c.id}:${t.data}`, data: t.data, titolo: t.tipo === "finale" ? "Scadenza contratto: fine (nessun rinnovo tacito)" : `Scadenza contratto${t.stimata ? " (stimata)" : ""}: si rinnova tacitamente se non disdetto` });
+      }
       // Anniversari: ISTAT e registro annuale
       for (let anno = Number(da.slice(0, 4)); anno <= Number(a.slice(0, 4)); anno++) {
         const anniv = `${anno}${c.dataInizio.slice(4)}`;

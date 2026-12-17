@@ -29,6 +29,13 @@
       "when": 1797517879333,
       "tag": "0003_contratti_da_assegnare",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797519987012,
+      "tag": "0004_rinnovi_disdetta",
+      "breakpoints": true
     }
   ]
 }

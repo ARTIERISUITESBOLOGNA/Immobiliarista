@@ -13,6 +13,9 @@ export async function salvaSoggetto(fd: FormData) {
       codiceFiscale: f.o(fd, "codiceFiscale")?.toUpperCase() ?? null,
       partitaIva: f.o(fd, "partitaIva"),
       regimeFiscale: f.o(fd, "regimeFiscale"),
+      indirizzo: f.o(fd, "indirizzo"),
+      pec: f.o(fd, "pec"),
+      legaleRappresentante: f.o(fd, "legaleRappresentante"),
       note: f.o(fd, "note"),
     };
     const id = f.o(fd, "id");

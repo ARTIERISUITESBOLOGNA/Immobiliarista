@@ -9,8 +9,15 @@ import { nuovaVersione } from "@/lib/storico";
 import { immobileDiUnita } from "@/lib/calcoli";
 import { aggiungiGiorni } from "@/lib/date";
 import { creaOAggiorna, esitoSalva } from "@/lib/salva";
+import { fineContratto } from "@/lib/rinnovi";
 
 type Ruolo = "conduttore" | "co_conduttore" | "garante" | "occupante";
+
+function interoOVuoto(v: number | null, nome: string): number | null {
+  if (v == null) return null;
+  if (!Number.isInteger(v) || v < 0 || v > 240) throw new Error(`Indica ${nome} in mesi interi (da 0 a 240) o lascia vuoto.`);
+  return v;
+}
 
 function campiContratto(fd: FormData) {
   const profilo = (f.o(fd, "profilo") ?? "lungo") as (typeof s.PROFILI_CONTRATTO)[number];
@@ -27,6 +34,8 @@ function campiContratto(fd: FormData) {
     istatPercentuale: f.d(fd, "istatPercentuale"),
     giornoPagamento: f.n(fd, "giornoPagamento") ?? 5,
     cin: f.o(fd, "cin"),
+    rinnovoMesi: interoOVuoto(f.n(fd, "rinnovoMesi"), "durata del rinnovo"),
+    preavvisoMesi: interoOVuoto(f.n(fd, "preavvisoMesi"), "mesi di preavviso"),
     note: f.o(fd, "note"),
   };
 }
@@ -58,7 +67,7 @@ export async function creaContratto(fd: FormData) {
     });
     if (f.b(fd, "aggiornaStato")) {
       const imm = immobileDiUnita(p, unitaId);
-      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, c.dataFine && c.dataFine !== "2099-12-31" && c.dataFine < oggi ? c.dataFine : null);
+      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, fineContratto({ ...c, stato: "attivo", cessatoIl: null }) < oggi ? c.dataFine : null);
     }
     const chiuse = f.b(fd, "passateGestite") ? await chiudiScadenzePassate(db, ws, oggi, (x) => x.link === `/contratti/${id}`) : 0;
     return { vai: `/contratti/${id}`, msg: "Contratto creato." + messaggioPassate(chiuse) };
@@ -190,6 +199,7 @@ export async function salvaInquilino(fd: FormData) {
       telefono: f.o(fd, "telefono"),
       iban: f.o(fd, "iban")?.replace(/\s/g, "").toUpperCase() ?? null,
       legaleRappresentante: f.o(fd, "legaleRappresentante"),
+      pec: f.o(fd, "pec"),
     };
     const id = f.o(fd, "id");
     if (id) {
@@ -238,8 +248,8 @@ export async function assegnaContratto(fd: FormData) {
     await db.update(s.contratti).set({ unitaId }).where(and(eq(s.contratti.id, id), eq(s.contratti.workspaceId, ws)));
     if (f.b(fd, "aggiornaStato")) {
       const imm = immobileDiUnita(p, unitaId);
-      const fine = c.cessatoIl ?? c.dataFine;
-      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, fine && fine !== "2099-12-31" && fine < oggi ? fine : null);
+      const fine = fineContratto(c);
+      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, fine !== "2099-12-31" && fine < oggi ? fine : null);
     }
     const chiuse = f.b(fd, "passateGestite") ? await chiudiScadenzePassate(db, ws, oggi, (x) => x.link === `/contratti/${id}`) : 0;
     return `Contratto assegnato a ${immobileDiUnita(p, unitaId)?.nome ?? "l'immobile"}.` + messaggioPassate(chiuse);

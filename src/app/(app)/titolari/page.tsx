@@ -11,7 +11,7 @@ import { aggiungiAlias, eliminaAlias, salvaSoggetto } from "../azioni/titolari";
 
 export const metadata = { title: "Titolari" };
 
-function CampiSoggetto({ v }: { v?: { tipo: string; nome: string; codiceFiscale: string | null; partitaIva: string | null; regimeFiscale: string | null; note: string | null } }) {
+function CampiSoggetto({ v }: { v?: { tipo: string; nome: string; codiceFiscale: string | null; partitaIva: string | null; regimeFiscale: string | null; note: string | null; indirizzo: string | null; pec: string | null; legaleRappresentante: string | null } }) {
   return (
     <>
       <label>Tipo<select name="tipo" defaultValue={v?.tipo ?? "persona"}><Opzioni voci={[["persona", "Persona fisica"], ["societa", "Società"]]} /></select></label>
@@ -19,6 +19,9 @@ function CampiSoggetto({ v }: { v?: { tipo: string; nome: string; codiceFiscale:
       <label>Codice fiscale<input name="codiceFiscale" defaultValue={v?.codiceFiscale ?? ""} /></label>
       <label>Partita IVA<input name="partitaIva" defaultValue={v?.partitaIva ?? ""} /></label>
       <label>Regime fiscale<input name="regimeFiscale" placeholder="IRPEF, IRES…" defaultValue={v?.regimeFiscale ?? ""} /></label>
+      <label className="full">Residenza o sede legale<input name="indirizzo" placeholder="Via, numero, CAP, comune" defaultValue={v?.indirizzo ?? ""} /></label>
+      <label>PEC<input type="email" name="pec" defaultValue={v?.pec ?? ""} /></label>
+      <label>Legale rappresentante (società)<input name="legaleRappresentante" defaultValue={v?.legaleRappresentante ?? ""} /></label>
       <label className="full">Note<input name="note" defaultValue={v?.note ?? ""} /></label>
     </>
   );

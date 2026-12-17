@@ -2,7 +2,7 @@ import { Opzioni } from "./ui";
 
 type I = Partial<{
   tipo: string; nome: string; codiceFiscale: string | null; partitaIva: string | null; nascita: string | null; residenza: string | null;
-  email: string | null; telefono: string | null; iban: string | null; legaleRappresentante: string | null;
+  email: string | null; telefono: string | null; iban: string | null; legaleRappresentante: string | null; pec: string | null;
 }>;
 
 export function CampiInquilino({ v }: { v?: I }) {
@@ -16,6 +16,7 @@ export function CampiInquilino({ v }: { v?: I }) {
       <label>Legale rappresentante<input name="legaleRappresentante" defaultValue={v?.legaleRappresentante ?? ""} /></label>
       <label className="full">Residenza o sede<input name="residenza" defaultValue={v?.residenza ?? ""} /></label>
       <label>Email<input type="email" name="email" defaultValue={v?.email ?? ""} /></label>
+      <label>PEC<input type="email" name="pec" defaultValue={v?.pec ?? ""} /></label>
       <label>Telefono<input name="telefono" defaultValue={v?.telefono ?? ""} /></label>
       <label>IBAN<input name="iban" defaultValue={v?.iban ?? ""} /></label>
     </>

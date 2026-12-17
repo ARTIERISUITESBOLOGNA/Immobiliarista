@@ -21,6 +21,7 @@
     "@anthropic-ai/sdk": "^1.20.0",
     "@electric-sql/pglite": "^0.6.3",
     "@napi-rs/canvas": "^1.2.1",
+    "docx": "^9.17.0",
     "drizzle-orm": "^0.45.4",
     "imapflow": "^2.12.4",
     "leaflet": "^1.9.4",

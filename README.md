@@ -118,6 +118,12 @@ Come funziona:
 10. **Periodi.** Nella Panoramica di un immobile, la card "Periodi" elenca i periodi locato, sfitto, uso proprio, ecc. Puoi aggiungerne uno con date dal/al (anche nel passato), modificarlo o eliminarlo: un periodo sovrapposto accorcia o divide quelli esistenti. I contratti **non** cambiano i periodi da soli; lo fanno solo se spunti la casella apposita.
 11. **Mappa.** Mostra tutti gli immobili, con il colore del punto per stato e i filtri per stato, categoria catastale e tipologia; il titolare si sceglie in alto. Trascina un punto per correggerne la posizione, oppure usa "Posiziona a mano" per gli indirizzi non trovati.
 
+### Rinnovi taciti, termini di disdetta e lettera di disdetta
+
+Per ogni contratto l'app stima la **prossima scadenza** tenendo conto del rinnovo tacito e il **termine entro cui dare disdetta** (la comunicazione deve arrivare all'altra parte entro quella data). Le regole si ricavano dal tipo: 4+4 e 3+2 (L. 431/1998), 6+6 e 9+9 (L. 392/1978), transitorio senza rinnovo, studenti con rinnovo per uguale periodo. Alla prima scadenza il locatore può solo negare il rinnovo per i motivi di legge, quindi vengono mostrati due termini: diniego motivato e disdetta libera alla scadenza successiva. Nel contratto puoi correggere la durata del rinnovo e i mesi di preavviso (vuoti = dal tipo; rinnovo 0 = non si rinnova). Un contratto che si rinnova tacitamente resta attivo oltre la data di fine scritta finché non lo cessi: i canoni attesi continuano nello scadenzario e nel cash flow.
+
+Nella scheda del contratto, riquadro **Rinnovo e disdetta**, i pulsanti scaricano la lettera in Word (disdetta, oppure diniego di rinnovo con l'elenco dei motivi di legge) già compilata con locatori, conduttori, immobile, catasto e registrazione. I dati mancanti sono evidenziati in giallo: completa residenza/sede, PEC e legale rappresentante dei titolari in **Titolari**. Rivedi sempre la lettera prima di inviarla per PEC o raccomandata A/R.
+
 ### Importare molti dati da CSV (anche compilati da un LLM)
 
 Menu **Archivio → Importa CSV**. Ci sono sei modelli: **Immobili e catasto**, **Condomini e amministratori**, **Rate condominiali**, **Riparti per voce**, **Inquilini** e **Contratti di locazione**.

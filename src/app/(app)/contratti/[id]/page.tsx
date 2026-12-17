@@ -17,6 +17,9 @@ import {
   modificaContratto, nuovoCanone, restituisciGaranzia, riattivaContratto,
 } from "../../azioni/locazioni";
 import { registraIncasso, riapri } from "../../azioni/scadenze";
+import { statoRinnovo, type Tappa } from "@/lib/rinnovi";
+import { preparaLettera } from "@/lib/lettere/disdetta";
+import type { Portafoglio } from "@/lib/portafoglio";
 
 export const metadata = { title: "Contratto" };
 
@@ -71,6 +74,8 @@ export default async function Contratto({ params, searchParams }: { params: Prom
             </>
           )}
         </Card>
+
+        {c.profilo !== "breve" && <RinnovoDisdetta p={p} c={c} oggi={oggi} />}
 
         <Card titolo="Persone">
           <Elenco
@@ -259,5 +264,40 @@ export default async function Contratto({ params, searchParams }: { params: Prom
         </Card>
       </div>
     </>
+  );
+}
+
+function RinnovoDisdetta({ p, c, oggi }: { p: Portafoglio; c: Portafoglio["contratti"][number]; oggi: string }) {
+  const s = statoRinnovo(c, oggi);
+  const r = s.regola;
+  const lettere: { tipo: "disdetta" | "diniego"; t: Tappa; label: string }[] = [];
+  if (s.utile?.tipo === "prima") lettere.push({ tipo: "diniego", t: s.utile, label: `Lettera di diniego di rinnovo (prima scadenza del ${data(s.utile.data)})` });
+  const libera = s.libera ?? (s.prossima && s.prossima.tipo !== "prima" ? s.prossima : null);
+  if (libera) lettere.push({ tipo: "disdetta", t: libera, label: libera.tipo === "finale" ? `Lettera di cessazione alla scadenza del ${data(libera.data)}` : `Lettera di disdetta per la scadenza del ${data(libera.data)}` });
+  const mancanti = lettere.length ? preparaLettera(p, c, oggi, lettere[0].tipo, lettere[0].t).mancanti : [];
+  const passato = s.prossima && s.utile && s.prossima.data !== s.utile.data && s.prossima.tipo !== "finale";
+  return (
+    <Card titolo="Rinnovo e disdetta">
+      {c.cessatoIl ? <p className="sub">Contratto cessato il {data(c.cessatoIl)}.</p> : (
+        <KV voci={[
+          ["Regola", <>{r.descrizione}{r.norma ? <div className="sub">{r.norma}</div> : null}</>],
+          ["Preavviso", r.preavvisoMesi ? `${r.preavvisoMesi} mesi${r.corretta ? " (corretto a mano)" : ""}` : "–"],
+          ["Prossima scadenza", s.scaduto ? <>{data(c.dataFine)} <Tag tono="m">Scaduto</Tag></> : s.prossima ? <>{data(s.prossima.data)}{s.prossima.stimata ? <span className="sub"> · stimata</span> : null}{s.prossima.tipo === "prima" ? <span className="sub"> · prima scadenza</span> : null}</> : "–"],
+          ...(s.utile?.tipo === "prima" ? [["Diniego motivato entro", <>{data(s.utile.entro)}<div className="sub">solo per i motivi di legge</div></>] as [string, React.ReactNode]] : []),
+          ...(s.libera ? [[s.libera.tipo === "finale" ? "Comunicazione entro" : "Disdetta libera entro", <>{data(s.libera.entro)}<div className="sub">per la scadenza del {data(s.libera.data)}</div></>] as [string, React.ReactNode]] : []),
+        ]} />
+      )}
+      {passato && <p className="note">Il termine per la scadenza del {data(s.prossima!.data)} è passato: senza accordo diverso il contratto prosegue fino alla scadenza successiva.</p>}
+      {r.nota && <p className="note">{r.nota}</p>}
+      {!c.cessatoIl && lettere.length > 0 && (
+        <>
+          <div className="actions mt">
+            {lettere.map((l) => <a key={l.tipo} className="btn sm ghost" style={{ textDecoration: "none" }} href={`/contratti/${c.id}/lettera?tipo=${l.tipo}&scadenza=${l.t.data}`} download>{l.label} (Word)</a>)}
+          </div>
+          <p className="note">Lettera precompilata da rivedere: i dati mancanti sono evidenziati in giallo. Il termine conta dal ricevimento: inviala per PEC o raccomandata A/R in tempo.</p>
+          {mancanti.length > 0 && <p className="note">Dati da completare (in Titolari, Inquilini o nel contratto): {mancanti.join("; ")}.</p>}
+        </>
+      )}
+    </Card>
   );
 }

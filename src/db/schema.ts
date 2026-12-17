@@ -79,6 +79,10 @@ export const soggetti = pgTable("soggetti", {
   codiceFiscale: text("codice_fiscale"),
   partitaIva: text("partita_iva"),
   regimeFiscale: text("regime_fiscale"),
+  /** Residenza o sede legale (serve nelle lettere, es. disdetta). */
+  indirizzo: text("indirizzo"),
+  pec: text("pec"),
+  legaleRappresentante: text("legale_rappresentante"),
   note: text("note"),
   creatoIl: creato(),
 });
@@ -398,6 +402,7 @@ export const inquilini = pgTable("inquilini", {
   nascita: text("nascita"),
   residenza: text("residenza"),
   email: text("email"),
+  pec: text("pec"),
   telefono: text("telefono"),
   iban: text("iban"),
   legaleRappresentante: text("legale_rappresentante"),
@@ -425,6 +430,10 @@ export const contratti = pgTable("contratti", {
   istatPercentuale: numeric("istat_percentuale", { precision: 5, scale: 2, mode: "number" }),
   giornoPagamento: integer("giorno_pagamento").notNull().default(5),
   cin: text("cin"),
+  /** Durata in mesi dei rinnovi taciti successivi (vuota = dalla regola del tipo; 0 = nessun rinnovo tacito). */
+  rinnovoMesi: integer("rinnovo_mesi"),
+  /** Mesi di preavviso per la disdetta (vuota = dalla regola del tipo). */
+  preavvisoMesi: integer("preavviso_mesi"),
   stato: text("stato", { enum: ["attivo", "cessato"] }).notNull().default("attivo"),
   cessatoIl: giorno("cessato_il"),
   note: text("note"),
