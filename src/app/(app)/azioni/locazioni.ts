@@ -224,3 +224,35 @@ export async function eliminaNota(fd: FormData) {
     return "Nota eliminata.";
   });
 }
+
+// ---------------------------------------------------------------- Contratti importati da assegnare
+
+/** Assegna a un'unità un contratto importato senza immobile: da quel momento entra in calcoli e scadenze. */
+export async function assegnaContratto(fd: FormData) {
+  return esegui(fd, async ({ db, ws, p, oggi }) => {
+    const id = f.s(fd, "id");
+    const unitaId = richiesto(f.o(fd, "unitaId"), "immobile");
+    const c = p.daAssegnare.contratti.find((x) => x.id === id);
+    if (!c) throw new Error("Contratto non trovato o già assegnato: ricarica la pagina.");
+    if (!p.unita.some((u) => u.id === unitaId)) throw new Error("Unità non trovata.");
+    await db.update(s.contratti).set({ unitaId }).where(and(eq(s.contratti.id, id), eq(s.contratti.workspaceId, ws)));
+    if (f.b(fd, "aggiornaStato")) {
+      const imm = immobileDiUnita(p, unitaId);
+      const fine = c.cessatoIl ?? c.dataFine;
+      if (imm) await inserisciPeriodo(db, ws, imm.id, c.profilo === "breve" ? "breve" : "locato", c.dataInizio, fine && fine !== "2099-12-31" && fine < oggi ? fine : null);
+    }
+    const chiuse = f.b(fd, "passateGestite") ? await chiudiScadenzePassate(db, ws, oggi, (x) => x.link === `/contratti/${id}`) : 0;
+    return `Contratto assegnato a ${immobileDiUnita(p, unitaId)?.nome ?? "l'immobile"}.` + messaggioPassate(chiuse);
+  });
+}
+
+/** Elimina un contratto ancora da assegnare (es. importato per errore). */
+export async function eliminaContrattoDaAssegnare(fd: FormData) {
+  return esegui(fd, async ({ db, ws, p }) => {
+    const id = f.s(fd, "id");
+    if (!p.daAssegnare.contratti.some((x) => x.id === id)) throw new Error("Si possono eliminare qui solo i contratti da assegnare.");
+    await db.delete(s.garanzie).where(and(eq(s.garanzie.contrattoId, id), eq(s.garanzie.workspaceId, ws)));
+    await db.delete(s.contratti).where(and(eq(s.contratti.id, id), eq(s.contratti.workspaceId, ws)));
+    return "Contratto eliminato.";
+  });
+}

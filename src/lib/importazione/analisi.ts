@@ -32,11 +32,20 @@ export type Elemento = {
   aggiornaNo: string | null;
   avvisi: string[];
   errori: string[];
+  /** Contratti: l'immobile si sceglie nell'anteprima; qui l'unità proposta dal CSV (null = nessuna). */
+  unita?: { proposta: string | null };
 };
 
-export type Analisi = { modello: IdModello; elementi: Elemento[]; errori: string[]; avvisi: string[] };
+export type Analisi = {
+  modello: IdModello; elementi: Elemento[]; errori: string[]; avvisi: string[];
+  /** Contratti: unità tra cui scegliere nel menu (id, nome). */
+  opzioniUnita?: [string, string][];
+};
 
-export type Esito = { geocodifica: string[]; nuoviImmobili: number };
+/** Scelte fatte nell'anteprima oltre a salta/aggiorna/crea: unità per elemento ("" = da assegnare dopo). */
+export type SceltaUnita = Record<string, string>;
+
+export type Esito = { geocodifica: string[]; nuoviImmobili: number; nuoviContratti: string[]; unita: SceltaUnita };
 type Operazione = (db: Db, esito: Esito) => Promise<void>;
 export type Piano = { el: Elemento; crea: Operazione; aggiorna: Operazione | null };
 
@@ -92,12 +101,14 @@ export function analizza(modello: IdModello, testo: string, c: Ctx): { analisi: 
     return riga;
   });
   const piani = ANALIZZATORI[modello](c, righe);
-  return { analisi: { modello, elementi: piani.map((x) => x.el), errori, avvisi }, piani };
+  const analisi: Analisi = { modello, elementi: piani.map((x) => x.el), errori, avvisi };
+  if (modello === "contratti") analisi.opzioniUnita = opzioniUnita(c.p);
+  return { analisi, piani };
 }
 
-export async function applica(db: Db, piani: Piano[], scelte: Record<string, Scelta>) {
+export async function applica(db: Db, piani: Piano[], scelte: Record<string, Scelta>, unita: SceltaUnita = {}) {
   const conta = { creati: 0, aggiornati: 0, saltati: 0 };
-  const esito: Esito = { geocodifica: [], nuoviImmobili: 0 };
+  const esito: Esito = { geocodifica: [], nuoviImmobili: 0, nuoviContratti: [], unita };
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     for (const { el, crea, aggiorna } of piani) {
@@ -120,6 +131,8 @@ const ANALIZZATORI: Record<IdModello, (c: Ctx, righe: Riga[]) => Piano[]> = {
   condomini: analizzaCondomini,
   rate: analizzaRate,
   riparti: analizzaRiparti,
+  inquilini: analizzaInquilini,
+  contratti: analizzaContratti,
 };
 
 // ------------------------------------------------------------------ Utilità
@@ -235,6 +248,9 @@ const NOMI_CAMPI: Record<string, string> = {
   classe: "classe", consistenza: "consistenza", rendita: "rendita", superficieCatastale: "superficie catastale", codiceFiscale: "codice fiscale",
   indirizzo: "indirizzo", note: "note", nome: "nome", email: "email", pec: "PEC", telefono: "telefono", iban: "IBAN", tipo: "tipo", importo: "importo",
   pagataIl: "pagata il", quotaInquilino: "quota inquilino",
+  partitaIva: "partita IVA", nascita: "nascita", residenza: "residenza", legaleRappresentante: "legale rappresentante",
+  profilo: "profilo", dataInizio: "inizio", dataFine: "fine", regime: "regime", aliquotaCedolare: "aliquota cedolare", istat: "ISTAT",
+  istatPercentuale: "% ISTAT", giornoPagamento: "giorno di pagamento", estremiRegistrazione: "registrazione", dataRegistrazione: "data registrazione", cin: "CIN",
 };
 const nc = (k: string) => NOMI_CAMPI[k] ?? k;
 
@@ -694,6 +710,234 @@ function analizzaRiparti(c: Ctx, righe: Riga[]): Piano[] {
       };
     }
     chiudi(el, rs);
+    return { el, crea, aggiorna };
+  });
+}
+
+// ------------------------------------------------------------------ Inquilini
+
+type Inquilino = Portafoglio["inquilini"][number];
+
+function trovaInquilino(p: Portafoglio, testo: string): Inquilino | "ambiguo" | null {
+  const codice = soloCodice(testo);
+  const perCodice = p.inquilini.filter((x) => [x.codiceFiscale, x.partitaIva].some((c) => c && soloCodice(c) === codice));
+  if (perCodice.length === 1) return perCodice[0];
+  if (perCodice.length > 1) return "ambiguo";
+  const perNome = p.inquilini.filter((x) => norm(x.nome) === norm(testo));
+  if (perNome.length === 1) return perNome[0];
+  if (perNome.length > 1) {
+    const attivi = perNome.filter((x) => !x.archiviatoIl);
+    return attivi.length === 1 ? attivi[0] : "ambiguo";
+  }
+  return null;
+}
+
+const TIPI_SOGGETTO = { persona: ["persona fisica", "privato"], societa: ["società", "srl", "spa", "ditta", "impresa"] } satisfies Record<string, string[]>;
+
+function analizzaInquilini(c: Ctx, righe: Riga[]): Piano[] {
+  const { p, ws } = c;
+  const visti = new Map<string, number>();
+  return righe.map((r) => {
+    const v = {
+      nome: r.req("inquilino") ?? "",
+      tipo: r.scelta("tipo", TIPI_SOGGETTO, "persona")!,
+      codiceFiscale: r.s("codice_fiscale") ? soloCodice(r.s("codice_fiscale")) : null,
+      partitaIva: r.s("partita_iva") ? soloCodice(r.s("partita_iva")) : null,
+      nascita: r.s("nascita"),
+      residenza: r.s("residenza"),
+      email: r.s("email")?.toLowerCase() ?? null,
+      telefono: r.s("telefono"),
+      iban: r.s("iban") ? soloCodice(r.s("iban")) : null,
+      legaleRappresentante: r.s("legale_rappresentante"),
+    };
+    if (v.codiceFiscale && v.tipo === "persona" && !/^[A-Z0-9]{16}$/.test(v.codiceFiscale)) r.avvisi.push(`codice fiscale «${v.codiceFiscale}» non sembra valido (16 caratteri)`);
+    const chiave = v.codiceFiscale ?? v.partitaIva ?? norm(v.nome);
+    if (chiave && visti.has(chiave)) r.errori.push(`stesso inquilino della riga ${visti.get(chiave)}`);
+    else if (chiave) visti.set(chiave, r.n);
+    const el = elemento(`inq:${r.n}`, v.nome || `Riga ${r.n}`, [r]);
+    el.dettagli.push([et(v.tipo), v.codiceFiscale && `C.F. ${v.codiceFiscale}`, v.partitaIva && `P. IVA ${v.partitaIva}`, v.residenza].filter(Boolean).join(" · "));
+    if (v.email || v.telefono) el.dettagli.push([v.email, v.telefono].filter(Boolean).join(" · "));
+    const crea: Operazione = async (db) => void (await db.insert(s.inquilini).values({ workspaceId: ws, ...v }));
+    let aggiorna: Operazione | null = null;
+    const trovato = [v.codiceFiscale, v.partitaIva, v.nome].filter((x): x is string => !!x).map((x) => trovaInquilino(p, x)).find((x) => x);
+    if (trovato === "ambiguo") {
+      el.conflitto = `Nell'app ci sono più inquilini che corrispondono a «${v.nome}».`;
+      el.aggiornaNo = "non so quale aggiornare: correggilo a mano dopo l'importazione";
+    } else if (trovato) {
+      el.conflitto = `Esiste già «${trovato.nome}»${trovato.codiceFiscale ? ` (C.F. ${trovato.codiceFiscale})` : ""}${trovato.archiviatoIl ? ", archiviato" : ""}.`;
+      const nuovi = Object.fromEntries(Object.entries(v).filter(([k, x]) => x && k !== "tipo"));
+      if (r.s("tipo")) nuovi.tipo = v.tipo;
+      const cambi = Object.entries(nuovi).filter(([k, x]) => diverso((trovato as Record<string, unknown>)[k], x));
+      el.seAggiorna.push(cambi.length ? cambi.map(([k, x]) => `${nc(k)}: «${(trovato as Record<string, unknown>)[k] ?? "–"}» → «${x}»`).join("; ") : "Nessuna differenza");
+      aggiorna = async (db) => void (cambi.length && (await db.update(s.inquilini).set(Object.fromEntries(cambi)).where(eq(s.inquilini.id, trovato.id))));
+    }
+    chiudi(el, [r]);
+    return { el, crea, aggiorna };
+  });
+}
+
+// ------------------------------------------------------------------ Contratti
+
+const PROFILI = { lungo: ["abitativo", "lungo termine", "residenziale", "4+4", "3+2", "transitorio"], commerciale: ["ufficio", "negozio", "6+6", "uso diverso"], breve: ["turistico", "affitto breve", "breve termine", "locazione turistica"] } satisfies Record<(typeof s.PROFILI_CONTRATTO)[number], string[]>;
+const REGIMI = { cedolare: ["cedolare secca"], ordinario: ["irpef", "ires"], iva: ["con iva"] } satisfies Record<string, string[]>;
+const CAUSALI = { istat: ["aggiornamento istat"], rinegoziazione: [], riduzione: [], altro: [] } satisfies Record<string, string[]>;
+const TIPI_GARANZIA = { deposito: ["deposito cauzionale", "cauzione"], fideiussione_bancaria: ["fideiussione banca"], fideiussione_assicurativa: ["polizza", "fideiussione assicurazione"], garante: [] } satisfies Record<string, string[]>;
+
+function opzioniUnita(p: Portafoglio): [string, string][] {
+  return p.unita
+    .map((u) => ({ u, i: p.immobili.find((x) => x.id === u.immobileId) }))
+    .filter((x) => x.i && !x.i.archiviatoIl)
+    .sort((a, b) => a.i!.nome.localeCompare(b.i!.nome) || a.u.etichetta.localeCompare(b.u.etichetta))
+    .map(({ u, i }) => [u.id, p.unita.filter((x) => x.immobileId === i!.id).length > 1 ? `${i!.nome} · ${u.etichetta}` : i!.nome]);
+}
+
+/** Unità proposta dalle colonne facoltative «immobile» e «unita» (per nome o indirizzo); non blocca mai. */
+function proponiUnita(p: Portafoglio, r: Riga): string | null {
+  const testo = r.s("immobile");
+  if (!testo) return null;
+  const attivi = p.immobili.filter((i) => !i.archiviatoIl);
+  let c = attivi.filter((i) => norm(i.nome) === norm(testo));
+  if (!c.length) c = attivi.filter((i) => norm(i.indirizzo) === norm(testo) || norm(`${i.indirizzo} ${i.comune}`) === norm(testo.replace(/,/g, " ")));
+  if (!c.length) c = attivi.filter((i) => norm(testo).includes(norm(i.indirizzo)) || norm(i.nome).includes(norm(testo)));
+  if (c.length !== 1) {
+    r.avvisi.push(c.length ? `«${testo}» corrisponde a più immobili: sceglilo dal menu` : `immobile «${testo}» non riconosciuto: sceglilo dal menu`);
+    return null;
+  }
+  const us = p.unita.filter((u) => u.immobileId === c[0].id);
+  const etichetta = r.s("unita");
+  const u = etichetta ? us.filter((x) => norm(x.etichetta) === norm(etichetta)) : us.length === 1 ? us : us.filter((x) => !/box|cantina|posto|garage|soffitta/i.test(x.etichetta));
+  if (u.length === 1) return u[0].id;
+  r.avvisi.push(`«${c[0].nome}» ha più unità: scegli quella giusta dal menu`);
+  return null;
+}
+
+function analizzaContratti(c: Ctx, righe: Riga[]): Piano[] {
+  const { p, ws } = c;
+  const visti = new Map<string, number>();
+  const tuttiContratti = [...p.contratti, ...p.daAssegnare.contratti];
+  const tuttePersone = [...p.contrattiInquilini, ...p.daAssegnare.persone];
+  const tuttiCanoni = [...p.canoni, ...p.daAssegnare.canoni];
+  return righe.map((r) => {
+    const profilo = r.scelta("profilo", PROFILI) ?? (r.req("profilo"), "lungo");
+    const breve = profilo === "breve";
+    const v = {
+      profilo,
+      tipo: r.req("tipo") ?? "",
+      dataInizio: r.data("data_inizio", true) ?? "",
+      dataFine: r.data("data_fine", !breve) ?? (breve ? "2099-12-31" : ""),
+      regime: (r.req("regime") ? r.scelta("regime", REGIMI) : null) ?? "cedolare",
+      aliquotaCedolare: r.num("aliquota_cedolare"),
+      istat: r.bool("istat"),
+      istatPercentuale: r.num("istat_percentuale"),
+      giornoPagamento: r.num("giorno_pagamento") ?? 5,
+      estremiRegistrazione: r.s("estremi_registrazione"),
+      dataRegistrazione: r.data("data_registrazione"),
+      cin: r.s("cin"),
+      note: r.s("note"),
+    };
+    if (v.dataFine && v.dataInizio && v.dataFine <= v.dataInizio) r.errori.push("«data_fine» deve essere dopo «data_inizio»");
+    if (!Number.isInteger(v.giornoPagamento) || v.giornoPagamento < 1 || v.giornoPagamento > 31) r.errori.push("«giorno_pagamento» deve essere un numero da 1 a 31");
+    if (v.regime === "cedolare" && v.aliquotaCedolare === null) v.aliquotaCedolare = 21;
+    if (v.regime !== "cedolare" && r.s("aliquota_cedolare")) r.avvisi.push("aliquota cedolare ignorata: il regime non è la cedolare");
+    if (v.regime !== "cedolare") v.aliquotaCedolare = null;
+
+    const canoneIniziale = r.num("canone_iniziale", { obbligatorio: !breve, euro: true });
+    const canoneAttuale = r.num("canone_attuale", { euro: true });
+    const attualeDal = r.data("canone_attuale_dal", canoneAttuale !== null);
+    const causale = r.scelta("causale_canone_attuale", CAUSALI, "istat")!;
+    if (canoneAttuale !== null && canoneIniziale === null) r.errori.push("c'è «canone_attuale» ma manca «canone_iniziale»");
+    if (attualeDal && v.dataInizio && attualeDal <= v.dataInizio) r.errori.push("«canone_attuale_dal» deve essere dopo «data_inizio»");
+    if (canoneAttuale === null && attualeDal) r.avvisi.push("«canone_attuale_dal» senza «canone_attuale»: ignorata");
+
+    // Persone: devono esistere tra gli inquilini.
+    const persone: { id: string; nome: string; ruolo: "conduttore" | "co_conduttore" | "garante" }[] = [];
+    const cerca = (col: string, ruolo: "conduttore" | "co_conduttore" | "garante", obbl = false) => {
+      const t = obbl ? r.req(col) : r.s(col);
+      if (!t) return;
+      const i = trovaInquilino(p, t);
+      if (i === "ambiguo") r.errori.push(`«${col}»: più inquilini corrispondono a «${t}», usa il codice fiscale`);
+      else if (!i) r.errori.push(`«${col}»: inquilino «${t}» non trovato (importa prima gli inquilini)`);
+      else if (persone.some((x) => x.id === i.id)) r.errori.push(`«${col}»: «${i.nome}» è già indicato in un'altra colonna`);
+      else persone.push({ id: i.id, nome: i.nome, ruolo });
+    };
+    cerca("conduttore_1", "conduttore", !breve);
+    cerca("conduttore_2", "co_conduttore");
+    cerca("conduttore_3", "co_conduttore");
+    cerca("garante", "garante");
+    if (!r.s("conduttore_1") && (r.s("conduttore_2") || r.s("conduttore_3"))) r.errori.push("indica prima «conduttore_1»");
+
+    const tipoG = r.scelta("garanzia_tipo", TIPI_GARANZIA);
+    const garanzia = tipoG
+      ? {
+          tipo: tipoG, importo: r.num("garanzia_importo", { euro: true }), versataIl: r.data("garanzia_versata_il"), scadenza: r.data("garanzia_scadenza"),
+          descrizione: r.s("garanzia_descrizione"),
+          inquilinoId: (tipoG === "garante" ? persone.find((x) => x.ruolo === "garante") : persone.find((x) => x.ruolo === "conduttore"))?.id ?? null,
+        }
+      : null;
+    if (!tipoG && ["garanzia_importo", "garanzia_versata_il", "garanzia_scadenza", "garanzia_descrizione"].some((k) => r.s(k))) r.errori.push("dati della garanzia senza «garanzia_tipo»");
+
+    const conduttore = persone.find((x) => x.ruolo === "conduttore");
+    const k = `${conduttore?.id ?? ""}|${v.dataInizio}|${norm(v.tipo)}`;
+    if (conduttore && visti.has(k)) r.errori.push(`contratto uguale alla riga ${visti.get(k)}`);
+    else visti.set(k, r.n);
+
+    const el = elemento(`ctr:${r.n}`, `${v.tipo || "Contratto"} · ${persone.filter((x) => x.ruolo !== "garante").map((x) => x.nome).join(", ") || (breve ? "affitto breve" : "?")}`, [r]);
+    el.unita = { proposta: proponiUnita(p, r) };
+    el.dettagli.push(`${et(v.profilo)} · dal ${data(v.dataInizio)}${breve ? "" : ` al ${data(v.dataFine)}`} · ${et(v.regime)}${v.aliquotaCedolare ? ` ${numero(v.aliquotaCedolare)}%` : ""}${v.istat ? ` · ISTAT ${numero(v.istatPercentuale ?? 75)}%` : ""}`);
+    if (canoneIniziale !== null) el.dettagli.push(`Canone ${euroC(canoneIniziale)}/mese${canoneAttuale !== null ? `, poi ${euroC(canoneAttuale)} dal ${data(attualeDal)} (${causale})` : ""}`);
+    if (persone.some((x) => x.ruolo === "garante")) el.dettagli.push(`Garante: ${persone.find((x) => x.ruolo === "garante")!.nome}`);
+    if (garanzia) el.dettagli.push(`${et(garanzia.tipo)}${garanzia.importo !== null ? ` ${euroC(garanzia.importo)}` : ""}${garanzia.scadenza ? ` · scade ${data(garanzia.scadenza)}` : ""}`);
+    if (v.estremiRegistrazione || v.dataRegistrazione) el.dettagli.push(`Registrazione: ${[v.estremiRegistrazione, v.dataRegistrazione && data(v.dataRegistrazione)].filter(Boolean).join(" · ")}`);
+
+    const canoni = (contrattoId: string) => {
+      if (canoneIniziale === null) return [];
+      const fineIniziale = canoneAttuale !== null && attualeDal ? aggiungiGiorni(attualeDal, -1) : null;
+      return [
+        { workspaceId: ws, contrattoId, importoMensile: canoneIniziale, causale: "iniziale" as const, dal: v.dataInizio, al: fineIniziale },
+        ...(canoneAttuale !== null && attualeDal ? [{ workspaceId: ws, contrattoId, importoMensile: canoneAttuale, causale, dal: attualeDal, al: null }] : []),
+      ];
+    };
+    const unitaScelta = (esito: Esito) => {
+      const u = esito.unita[el.chiave];
+      if (u && !p.unita.some((x) => x.id === u)) throw new Error(`Unità scelta per «${el.titolo}» non trovata: rifai l'anteprima.`);
+      return u || null;
+    };
+    const crea: Operazione = async (db, esito) => {
+      const [k] = await db.insert(s.contratti).values({ workspaceId: ws, unitaId: unitaScelta(esito), ...v }).returning();
+      const cs = canoni(k.id);
+      if (cs.length) await db.insert(s.versioniCanone).values(cs);
+      if (persone.length) await db.insert(s.contrattiInquilini).values(persone.map((x) => ({ workspaceId: ws, contrattoId: k.id, inquilinoId: x.id, ruolo: x.ruolo, dal: v.dataInizio })));
+      if (garanzia) await db.insert(s.garanzie).values({ workspaceId: ws, contrattoId: k.id, ...garanzia });
+      if (k.unitaId) esito.nuoviContratti.push(k.id);
+    };
+
+    // Già presente: stesso conduttore principale e stessa data di inizio.
+    let aggiorna: Operazione | null = null;
+    const esistente = conduttore && tuttiContratti.find((x) => x.dataInizio === v.dataInizio && tuttePersone.some((y) => y.contrattoId === x.id && y.inquilinoId === conduttore.id && y.ruolo === "conduttore"));
+    if (esistente) {
+      const ex = esistente as Record<string, unknown>;
+      const assegnata = esistente.unitaId ? nomeUnita(p, esistente.unitaId) : "da assegnare";
+      el.conflitto = `Esiste già un contratto ${esistente.tipo} di ${conduttore.nome} dal ${data(esistente.dataInizio)} (${assegnata}).`;
+      // Solo i campi indicati nel CSV (i valori predefiniti non sovrascrivono quelli in app).
+      const indicati: Record<string, string> = { istat: "istat", giornoPagamento: "giorno_pagamento", aliquotaCedolare: "aliquota_cedolare", dataFine: "data_fine" };
+      const cambi = Object.entries(v).filter(([k, x]) => x !== null && (!indicati[k] || r.s(indicati[k])) && diverso(ex[k], x));
+      el.seAggiorna.push(cambi.length ? `Condizioni: ${cambi.map(([k, x]) => `${nc(k)} ${ex[k] ?? "–"} → ${x}`).join("; ")}` : "Condizioni invariate");
+      const ultimo = tuttiCanoni.filter((x) => x.contrattoId === esistente.id).sort((a, b) => b.dal.localeCompare(a.dal))[0];
+      const nuovoCanone = canoneAttuale !== null && attualeDal && (!ultimo || ultimo.dal < attualeDal || ultimo.importoMensile !== canoneAttuale) ? { importo: canoneAttuale, dal: attualeDal } : null;
+      if (nuovoCanone) el.seAggiorna.push(`Canone ${euroC(nuovoCanone.importo)} dal ${data(nuovoCanone.dal)} (il precedente resta nello storico)`);
+      el.seAggiorna.push(esistente.unitaId ? "Immobile invariato (si cambia dalla scheda del contratto)" : "Immobile: quello scelto nel menu, se indicato");
+      el.seAggiorna.push("Persone e garanzie non vengono toccate");
+      aggiorna = async (db, esito) => {
+        const set: Record<string, unknown> = Object.fromEntries(cambi.map(([k, x]) => [k, x]));
+        const u = unitaScelta(esito);
+        if (!esistente.unitaId && u) set.unitaId = u;
+        if (Object.keys(set).length) await db.update(s.contratti).set(set).where(eq(s.contratti.id, esistente.id));
+        if (nuovoCanone) {
+          await nuovaVersione(db, s.versioniCanone, eq(s.versioniCanone.contrattoId, esistente.id), ws, { contrattoId: esistente.id, importoMensile: nuovoCanone.importo, causale }, nuovoCanone.dal);
+        }
+      };
+    }
+    chiudi(el, [r]);
     return { el, crea, aggiorna };
   });
 }

@@ -1,6 +1,6 @@
 /** Modelli CSV per l'importazione: colonne, esempi e istruzioni da dare a un LLM. Usato sia dal server sia dal browser. */
 
-export type IdModello = "immobili" | "condomini" | "rate" | "riparti";
+export type IdModello = "immobili" | "condomini" | "rate" | "riparti" | "inquilini" | "contratti";
 
 export type Colonna = { nome: string; obbligatoria?: boolean; descrizione: string; valori?: string[] };
 
@@ -136,9 +136,76 @@ export const MODELLI: Record<IdModello, Modello> = {
     ],
     note: ["Il condominio deve già esistere; se l'unità non è ancora collegata al condominio viene collegata."],
   },
+  inquilini: {
+    id: "inquilini",
+    titolo: "Inquilini (anagrafica)",
+    riga: "Una riga per persona o società: conduttori, co-conduttori e garanti.",
+    descrizione: "Dati anagrafici e recapiti di inquilini e garanti.",
+    colonne: [
+      { nome: "inquilino", obbligatoria: true, descrizione: "Nome e cognome, oppure ragione sociale" },
+      { nome: "tipo", descrizione: "Persona fisica o società (vuoto = persona)", valori: ["persona", "societa"] },
+      { nome: "codice_fiscale", descrizione: "Codice fiscale (serve a riconoscerlo nei contratti e a evitare doppioni)" },
+      { nome: "partita_iva", descrizione: "Partita IVA (società o professionisti)" },
+      { nome: "nascita", descrizione: "Luogo e data di nascita, es. Milano, 1985-03-12" },
+      { nome: "residenza", descrizione: "Indirizzo di residenza o sede legale" },
+      { nome: "email", descrizione: "Email (serve a riconoscere le sue comunicazioni nella posta)" },
+      { nome: "telefono", descrizione: "Telefono" },
+      { nome: "iban", descrizione: "IBAN da cui paga o per la restituzione del deposito" },
+      { nome: "legale_rappresentante", descrizione: "Per le società: nome del legale rappresentante" },
+    ],
+    esempio: [
+      { inquilino: "Marco Esposito", tipo: "persona", codice_fiscale: "SPSMRC85C12F205Z", nascita: "Milano, 1985-03-12", residenza: "Via Roma 10, Milano", email: "marco.esposito@example.com", telefono: "333 1234567" },
+      { inquilino: "Alfa Consulting S.r.l.", tipo: "societa", partita_iva: "01234567890", residenza: "Corso Italia 5, Milano", email: "amministrazione@alfa.example", legale_rappresentante: "Giulia Neri" },
+    ],
+    note: ["Importa gli inquilini prima dei contratti: nei contratti si richiamano per codice fiscale, partita IVA o nome."],
+  },
+  contratti: {
+    id: "contratti",
+    titolo: "Contratti di locazione",
+    riga: "Una riga per contratto.",
+    descrizione: "Condizioni, conduttori, garante, canone iniziale e attuale, deposito o fideiussione, registrazione. L'immobile si sceglie nell'anteprima da un menu (o dopo, dalla pagina Contratti).",
+    colonne: [
+      { nome: "immobile", descrizione: "Facoltativa: nome o indirizzo dell'immobile come in app; serve solo a precompilare il menu dell'anteprima" },
+      { nome: "unita", descrizione: "Facoltativa: unità dell'immobile, es. Appartamento" },
+      { nome: "profilo", obbligatoria: true, descrizione: "Tipo di locazione", valori: ["lungo", "commerciale", "breve"] },
+      { nome: "tipo", obbligatoria: true, descrizione: "Es. 4+4 libero, 3+2 concordato, Transitorio, 6+6 commerciale, Locazione turistica" },
+      { nome: "data_inizio", obbligatoria: true, descrizione: "Decorrenza del contratto" },
+      { nome: "data_fine", descrizione: "Scadenza del primo periodo (obbligatoria salvo profilo breve)" },
+      { nome: "regime", obbligatoria: true, descrizione: "Regime fiscale", valori: ["cedolare", "ordinario", "iva"] },
+      { nome: "aliquota_cedolare", descrizione: "Per la cedolare: 21 o 10" },
+      { nome: "istat", descrizione: "Aggiornamento ISTAT previsto?", valori: ["si", "no"] },
+      { nome: "istat_percentuale", descrizione: "Percentuale della variazione ISTAT applicata, es. 75 o 100" },
+      { nome: "giorno_pagamento", descrizione: "Giorno del mese entro cui si paga il canone (vuoto = 5)" },
+      { nome: "canone_iniziale", descrizione: "Canone mensile alla firma, in euro (obbligatorio salvo profilo breve)" },
+      { nome: "canone_attuale", descrizione: "Canone mensile attuale, se diverso da quello iniziale" },
+      { nome: "canone_attuale_dal", descrizione: "Da quando vale il canone attuale (obbligatoria se c'è canone_attuale)" },
+      { nome: "causale_canone_attuale", descrizione: "Motivo del cambio (vuoto = istat)", valori: ["istat", "rinegoziazione", "riduzione", "altro"] },
+      { nome: "conduttore_1", descrizione: "Conduttore principale: codice fiscale / partita IVA o nome come negli inquilini (obbligatorio salvo profilo breve)" },
+      { nome: "conduttore_2", descrizione: "Co-conduttore (vuoto se non c'è)" },
+      { nome: "conduttore_3", descrizione: "Altro co-conduttore (vuoto se non c'è)" },
+      { nome: "garante", descrizione: "Garante: codice fiscale o nome come negli inquilini (vuoto se non c'è)" },
+      { nome: "garanzia_tipo", descrizione: "Tipo di garanzia (vuoto = nessuna)", valori: ["deposito", "fideiussione_bancaria", "fideiussione_assicurativa", "garante"] },
+      { nome: "garanzia_importo", descrizione: "Importo del deposito o della fideiussione in euro" },
+      { nome: "garanzia_versata_il", descrizione: "Data di versamento o rilascio" },
+      { nome: "garanzia_scadenza", descrizione: "Scadenza della fideiussione" },
+      { nome: "garanzia_descrizione", descrizione: "Es. banca emittente, numero polizza, interessi" },
+      { nome: "estremi_registrazione", descrizione: "Es. serie 3T n. 12345, ufficio di Milano" },
+      { nome: "data_registrazione", descrizione: "Data di registrazione all'Agenzia delle Entrate" },
+      { nome: "cin", descrizione: "Codice identificativo nazionale (affitti brevi)" },
+      { nome: "note", descrizione: "Note libere" },
+    ],
+    esempio: [
+      { immobile: "Via Roma 10 - App. 3", unita: "Appartamento", profilo: "lungo", tipo: "4+4 libero", data_inizio: "2023-02-01", data_fine: "2027-01-31", regime: "cedolare", aliquota_cedolare: "21", istat: "no", giorno_pagamento: "5", canone_iniziale: "1100", canone_attuale: "1150", canone_attuale_dal: "2025-02-01", causale_canone_attuale: "rinegoziazione", conduttore_1: "SPSMRC85C12F205Z", garanzia_tipo: "deposito", garanzia_importo: "3300", garanzia_versata_il: "2023-01-25", estremi_registrazione: "Serie 3T n. 1234", data_registrazione: "2023-02-20" },
+      { profilo: "commerciale", tipo: "6+6 ufficio", data_inizio: "2022-09-01", data_fine: "2028-08-31", regime: "iva", istat: "si", istat_percentuale: "75", canone_iniziale: "2400", conduttore_1: "01234567890", garanzia_tipo: "fideiussione_bancaria", garanzia_importo: "7200", garanzia_scadenza: "2028-08-31", garanzia_descrizione: "Banca Esempio, n. 998877" },
+    ],
+    note: [
+      "Conduttori e garante devono già esistere tra gli inquilini (importa prima gli inquilini).",
+      "Nell'anteprima scegli l'immobile di ogni contratto da un menu; se lo lasci vuoto il contratto va in «Da assegnare» nella pagina Contratti e lo assegni dopo.",
+    ],
+  },
 };
 
-export const ELENCO_MODELLI: Modello[] = [MODELLI.immobili, MODELLI.condomini, MODELLI.rate, MODELLI.riparti];
+export const ELENCO_MODELLI: Modello[] = [MODELLI.immobili, MODELLI.condomini, MODELLI.rate, MODELLI.riparti, MODELLI.inquilini, MODELLI.contratti];
 
 function cella(v: string): string {
   return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;

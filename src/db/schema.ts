@@ -411,9 +411,8 @@ export const contratti = pgTable("contratti", {
   id: id(),
   seq: seq(),
   workspaceId: ws(),
-  unitaId: text("unita_id")
-    .notNull()
-    .references(() => unita.id),
+  /** Vuota = contratto importato ancora da assegnare a un immobile (escluso da calcoli e scadenze). */
+  unitaId: text("unita_id").references(() => unita.id),
   profilo: text("profilo", { enum: PROFILI_CONTRATTO }).notNull(),
   tipo: text("tipo").notNull(),
   dataInizio: giorno("data_inizio").notNull(),

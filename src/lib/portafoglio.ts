@@ -29,7 +29,8 @@ export type Portafoglio = {
   righe: R<typeof s.righeRiparto>[];
   voci: R<typeof s.vociRiparto>[];
   inquilini: R<typeof s.inquilini>[];
-  contratti: R<typeof s.contratti>[];
+  /** Solo i contratti assegnati a un'unità: gli unici che entrano in calcoli, scadenze e schede. */
+  contratti: Contratto[];
   contrattiInquilini: R<typeof s.contrattiInquilini>[];
   canoni: R<typeof s.versioniCanone>[];
   garanzie: R<typeof s.garanzie>[];
@@ -42,7 +43,16 @@ export type Portafoglio = {
   documenti: R<typeof s.documenti>[];
   comunicazioni: R<typeof s.comunicazioni>[];
   ordinamenti: R<typeof s.ordinamenti>[];
+  /** Contratti importati senza immobile, con le loro persone, canoni e garanzie. */
+  daAssegnare: {
+    contratti: R<typeof s.contratti>[];
+    persone: R<typeof s.contrattiInquilini>[];
+    canoni: R<typeof s.versioniCanone>[];
+    garanzie: R<typeof s.garanzie>[];
+  };
 };
+
+export type Contratto = R<typeof s.contratti> & { unitaId: string };
 
 export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Portafoglio> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,10 +71,24 @@ export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Po
     all(s.noteInquilini), all(s.prenotazioni), all(s.movimenti), all(s.scadenze), all(s.scadenzeChiuse),
     all(s.parametriFiscali), all(s.documenti), all(s.comunicazioni), all(s.ordinamenti),
   ]);
+  const tutti = contratti as R<typeof s.contratti>[];
+  const sospesi = new Set(tutti.filter((c) => !c.unitaId).map((c) => c.id));
+  const assegnato = (x: { contrattoId: string | null }) => !x.contrattoId || !sospesi.has(x.contrattoId);
+  const daAssegnare = {
+    contratti: tutti.filter((c) => !c.unitaId),
+    persone: (contrattiInquilini as R<typeof s.contrattiInquilini>[]).filter((x) => !assegnato(x)),
+    canoni: (canoni as R<typeof s.versioniCanone>[]).filter((x) => !assegnato(x)),
+    garanzie: (garanzie as R<typeof s.garanzie>[]).filter((x) => !assegnato(x)),
+  };
   return {
+    daAssegnare,
     soggetti, alias, immobili, stati, unita, catasto, quote, mutui, costi, manutenzioni, valutazioni,
-    condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini, contratti,
-    contrattiInquilini, canoni, garanzie, note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
+    condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini,
+    contratti: tutti.filter((c): c is Contratto => !!c.unitaId),
+    contrattiInquilini: contrattiInquilini.filter(assegnato),
+    canoni: canoni.filter(assegnato),
+    garanzie: garanzie.filter(assegnato),
+    note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
     parametri, documenti, comunicazioni, ordinamenti,
   };
 }

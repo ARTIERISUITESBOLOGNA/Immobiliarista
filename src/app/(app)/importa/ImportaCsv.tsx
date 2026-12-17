@@ -23,6 +23,7 @@ export function ImportaCsv({ m }: { m: Modello }) {
   const [nomeFile, setNomeFile] = useState("");
   const [analisi, setAnalisi] = useState<Analisi | null>(null);
   const [scelte, setScelte] = useState<Record<string, Scelta>>({});
+  const [unita, setUnita] = useState<Record<string, string>>({});
   const [scadenze, setScadenze] = useState(false);
   const [errore, setErrore] = useState("");
   const [ok, setOk] = useState("");
@@ -46,11 +47,12 @@ export function ImportaCsv({ m }: { m: Modello }) {
       if (r.errore) setErrore(r.errore);
       setAnalisi(r.analisi ?? null);
       setScelte({});
+      setUnita(Object.fromEntries((r.analisi?.elementi ?? []).filter((e) => e.unita).map((e) => [e.chiave, e.unita!.proposta ?? ""])));
     });
 
   const importa = () =>
     start(async () => {
-      const r = await importaCsv(m.id, testo, scelte, { scadenzePassate: scadenze });
+      const r = await importaCsv(m.id, testo, scelte, { scadenzePassate: scadenze, unita });
       if (r.errore) setErrore(r.errore);
       else {
         setOk(r.ok ?? "Fatto.");
@@ -77,6 +79,7 @@ export function ImportaCsv({ m }: { m: Modello }) {
   const daScegliere = conflitti.filter((e) => !scelte[e.chiave]);
   const bloccato = !analisi || !el.length || !!analisi.errori.length || conErrori.length > 0 || daScegliere.length > 0;
   const conta = (s: Scelta) => conflitti.filter((e) => scelte[e.chiave] === s).length;
+  const senzaImmobile = el.filter((e) => e.unita && !e.errori.length && !unita[e.chiave] && (!e.conflitto || scelte[e.chiave] === "crea")).length;
   const tutti = (s: Scelta) =>
     setScelte(Object.fromEntries(conflitti.map((e) => [e.chiave, s === "aggiorna" && e.aggiornaNo ? (scelte[e.chiave] ?? "salta") : s])));
 
@@ -132,9 +135,26 @@ export function ImportaCsv({ m }: { m: Modello }) {
           )}
           <div className="grid mt">
             {el.map((e) => (
-              <Voce key={e.chiave} e={e} scelta={scelte[e.chiave]} onScelta={(s) => setScelte({ ...scelte, [e.chiave]: s })} />
+              <Voce
+                key={e.chiave}
+                e={e}
+                scelta={scelte[e.chiave]}
+                onScelta={(s) => setScelte({ ...scelte, [e.chiave]: s })}
+                opzioniUnita={analisi.opzioniUnita}
+                unita={unita[e.chiave] ?? ""}
+                onUnita={(u) => setUnita({ ...unita, [e.chiave]: u })}
+              />
             ))}
           </div>
+          {m.id === "contratti" && nuovi.length + conta("crea") > 0 && (
+            <>
+              {senzaImmobile > 0 && <p className="note">{senzaImmobile === 1 ? "1 contratto resterà" : `${senzaImmobile} contratti resteranno`} senza immobile: {senzaImmobile === 1 ? "lo" : "li"} troverai in Contratti, «Da assegnare».</p>}
+              <label className="mt" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input type="checkbox" checked={scadenze} onChange={(e) => setScadenze(e.target.checked)} />
+                Contratti già in essere: considera incassati i canoni passati e fatti gli adempimenti passati (resta in sospeso solo da oggi in poi)
+              </label>
+            </>
+          )}
           {m.id === "immobili" && nuovi.length + conta("crea") > 0 && (
             <label className="mt" style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="checkbox" checked={scadenze} onChange={(e) => setScadenze(e.target.checked)} />
@@ -158,7 +178,10 @@ export function ImportaCsv({ m }: { m: Modello }) {
   );
 }
 
-function Voce({ e, scelta, onScelta }: { e: Elemento; scelta?: Scelta; onScelta: (s: Scelta) => void }) {
+function Voce({ e, scelta, onScelta, opzioniUnita, unita, onUnita }: {
+  e: Elemento; scelta?: Scelta; onScelta: (s: Scelta) => void;
+  opzioniUnita?: [string, string][]; unita: string; onUnita: (u: string) => void;
+}) {
   const tono = e.errori.length ? "m" : e.conflitto ? "w" : "o";
   return (
     <div className="card" style={{ padding: 14 }}>
@@ -170,6 +193,16 @@ function Voce({ e, scelta, onScelta }: { e: Elemento; scelta?: Scelta; onScelta:
         </span>
       </div>
       {e.dettagli.map((d, i) => <div key={i} className="sub">{d}</div>)}
+      {e.unita && !e.errori.length && (
+        <label className="mt" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          Immobile
+          <select value={unita} onChange={(x) => onUnita(x.target.value)} style={{ width: "auto", maxWidth: "100%" }}>
+            <option value="">— da assegnare dopo —</option>
+            {(opzioniUnita ?? []).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+          </select>
+          {e.unita.proposta && unita === e.unita.proposta && <span className="sub">proposto dal file</span>}
+        </label>
+      )}
       {e.errori.length > 0 && <ul className="pill-m" style={{ margin: "8px 0 0" }}>{e.errori.map((x) => <li key={x}>{x}</li>)}</ul>}
       {e.avvisi.length > 0 && <ul style={{ margin: "8px 0 0", color: "var(--warn)" }}>{e.avvisi.map((x) => <li key={x}>{x}</li>)}</ul>}
       {e.conflitto && !e.errori.length && (

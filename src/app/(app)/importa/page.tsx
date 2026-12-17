@@ -16,7 +16,7 @@ export default async function Importa() {
           <li>Carica il file CSV o incolla la risposta dell&apos;LLM e premi <b>Anteprima</b>: vedi cosa verrà creato e gli errori riga per riga.</li>
           <li>Per ciò che esiste già scegli <b>Salta</b>, <b>Aggiorna</b> o <b>Crea comunque</b>, poi <b>Importa</b>. Si salva tutto insieme o niente.</li>
         </ol>
-        <p className="note">Ordine consigliato: prima i titolari (a mano, in Titolari), poi immobili, condomini, rate e riparti. Un LLM può sbagliare: controlla l&apos;anteprima prima di importare.</p>
+        <p className="note">Ordine consigliato: prima i titolari (a mano, in Titolari), poi immobili, condomini, rate e riparti; per le locazioni prima gli inquilini, poi i contratti. Un contratto senza immobile finisce in Contratti, «Da assegnare»: l&apos;immobile lo scegli lì quando vuoi. Un LLM può sbagliare: controlla l&apos;anteprima prima di importare.</p>
       </Card>
       {ELENCO_MODELLI.map((m) => (
         <Card key={m.id} titolo={m.titolo} className="mt">

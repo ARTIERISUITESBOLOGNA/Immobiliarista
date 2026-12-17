@@ -120,13 +120,15 @@ Come funziona:
 
 ### Importare molti dati da CSV (anche compilati da un LLM)
 
-Menu **Archivio → Importa CSV**. Ci sono quattro modelli: **Immobili e catasto**, **Condomini e amministratori**, **Rate condominiali** e **Riparti per voce**.
+Menu **Archivio → Importa CSV**. Ci sono sei modelli: **Immobili e catasto**, **Condomini e amministratori**, **Rate condominiali**, **Riparti per voce**, **Inquilini** e **Contratti di locazione**.
 
 1. **Copia istruzioni per LLM** e incollale nel tuo LLM insieme ai documenti (visure, atti, riparti), oppure scarica il **modello** e compilalo con Excel.
 2. Carica il file oppure incolla la risposta dell'LLM: viene letto solo il blocco CSV. Poi premi **Anteprima**, che segnala gli errori riga per riga senza salvare nulla.
 3. Per ciò che esiste già scegli **Salta**, **Aggiorna** o **Crea comunque**. Aggiorna corregge i dati attuali; con `catasto_dal`, `quote_dal` o `amministratore_dal` successivi crea invece una nuova situazione nello storico. Premi **Importa**: si salva tutto insieme o niente.
 
 I titolari non vengono creati dal CSV: se un titolare non è nell'app, l'unità viene importata senza quote e la titolarità va inserita a mano. Ordine consigliato: titolari, immobili, condomini, rate, riparti.
+
+**Inquilini e contratti.** Importa prima gli inquilini (anagrafica, uno per riga), poi i contratti: le colonne `conduttore_1`…`conduttore_3` e `garante` indicano gli inquilini per codice fiscale/partita IVA o per nome. Il contratto può includere canone attuale (con data e causale), deposito o garanzia, estremi di registrazione e CIN. La colonna `immobile` è facoltativa: se corrisponde a un immobile (per nome o indirizzo) l'anteprima lo propone, ma puoi cambiarlo dal menu a tendina o lasciare «da assegnare dopo». I contratti senza immobile compaiono in **Contratti → Da assegnare** e restano esclusi da scadenzario, flussi, fisco e periodi finché non li assegni.
 
 ### Modificare e ordinare gli elenchi
 

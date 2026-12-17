@@ -1,0 +1,1 @@
+ALTER TABLE "contratti" ALTER COLUMN "unita_id" DROP NOT NULL;
