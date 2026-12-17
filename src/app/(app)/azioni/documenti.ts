@@ -49,7 +49,9 @@ export async function rileggiDocumento(fd: FormData) {
 
 export async function modificaDocumento(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
+    const nomeFile = f.o(fd, "nomeFile");
     await db.update(s.documenti).set({
+      ...(nomeFile ? { nomeFile } : {}),
       tipo: f.o(fd, "tipo"), immobileId: f.o(fd, "immobileId"), contrattoId: f.o(fd, "contrattoId"), inquilinoId: f.o(fd, "inquilinoId"),
       condominioId: f.o(fd, "condominioId"), scadenza: f.o(fd, "scadenza"),
     }).where(and(eq(s.documenti.id, f.s(fd, "id")), eq(s.documenti.workspaceId, ws)));

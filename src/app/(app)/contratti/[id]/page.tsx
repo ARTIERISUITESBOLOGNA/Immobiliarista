@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { contesto } from "@/lib/contesto";
 import { canoneAl, canoniMese, contrattoAttivoAl, immobileDiUnita, inquiliniDiContratto, scadenzeTra } from "@/lib/calcoli";
 import { aggiungiMesi, mesi, giornoNelMese } from "@/lib/date";
-import { euro, data, et, nomeMese } from "@/lib/formato";
+import { euro, data, et, nomeMese, numIt } from "@/lib/formato";
 import { Aggiungi, Card, KV, Messaggio, Opzioni, Tag, Testata, Vuoto } from "@/components/ui";
 import { Ritorno } from "@/components/campi";
 import { CampiContratto } from "@/components/campiContratto";
 import { ElencoDocumenti, CaricaDocumento } from "@/components/Documenti";
 import { Invia } from "@/components/Invia";
+import { Elenco } from "@/components/Elenco";
+import { CampiGaranzia, CampiPrenotazione } from "@/components/campiLocazione";
+import { impostazioneOrdine } from "@/lib/ordinamento";
 import {
   aggiungiGaranzia, aggiungiPersonaContratto, aggiungiPrenotazione, cessaContratto, chiudiPersonaContratto, eliminaPrenotazione,
   modificaContratto, nuovoCanone, restituisciGaranzia, riattivaContratto,
@@ -16,6 +19,8 @@ import {
 import { registraIncasso, riapri } from "../../azioni/scadenze";
 
 export const metadata = { title: "Contratto" };
+
+const RUOLI: [string, string][] = [["conduttore", "Conduttore"], ["co_conduttore", "Co-conduttore"], ["garante", "Garante"], ["occupante", "Occupante"]];
 
 export default async function Contratto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
@@ -36,6 +41,7 @@ export default async function Contratto({ params, searchParams }: { params: Prom
   const prossime = scadenzeTra(p, oggi, aggiungiMesi(oggi, 18)).filter((s) => s.link === ritorno && s.categoria !== "Canoni");
   const pren = p.prenotazioni.filter((b) => b.unitaId === c.unitaId).sort((a, b) => b.arrivo.localeCompare(a.arrivo));
   const hid = <input type="hidden" name="contrattoId" value={id} />;
+  const opzPersone: [string, string][] = [...new Map(persone.map((x) => [x.inquilinoId, x.inquilino.nome])).entries()];
 
   return (
     <>
@@ -67,30 +73,34 @@ export default async function Contratto({ params, searchParams }: { params: Prom
         </Card>
 
         <Card titolo="Persone">
-          <table>
-            <thead><tr><th>Nome</th><th>Ruolo</th><th>Periodo</th><th></th></tr></thead>
-            <tbody>
-              {persone.map((x) => (
-                <tr key={x.id} style={x.al && x.al < oggi ? { color: "var(--soft)" } : {}}>
-                  <td><Link href={`/inquilini/${x.inquilinoId}`}>{x.inquilino.nome}</Link></td>
-                  <td>{et(x.ruolo)}</td>
-                  <td>dal {data(x.dal)}{x.al ? ` al ${data(x.al)}` : ""}</td>
-                  <td className="right">
-                    {!x.al && (
-                      <details>
-                        <summary className="link" style={{ cursor: "pointer" }}>Registra uscita</summary>
-                        <form action={chiudiPersonaContratto} className="actions">
-                          <Ritorno a={ritorno} /><input type="hidden" name="id" value={x.id} />
-                          <input type="date" name="al" defaultValue={oggi} required style={{ width: "auto" }} />
-                          <Invia className="btn sm">Conferma</Invia>
-                        </form>
-                      </details>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Elenco
+            imp={impostazioneOrdine(p, `persone:${id}`)}
+            colonne={[{ titolo: "Nome" }, { titolo: "Ruolo" }, { titolo: "Periodo" }]}
+            voci={persone.map((x) => ({
+              id: x.id, alfa: x.inquilino.nome, seq: x.seq,
+              stile: x.al && x.al < oggi ? { color: "var(--soft)" } : undefined,
+              celle: [<Link key="n" href={`/inquilini/${x.inquilinoId}`}>{x.inquilino.nome}</Link>, et(x.ruolo), `dal ${data(x.dal)}${x.al ? ` al ${data(x.al)}` : ""}`],
+              modulo: (
+                <form action={aggiungiPersonaContratto} className="form">
+                  <Ritorno a={ritorno} /><input type="hidden" name="id" value={x.id} />
+                  <label>Ruolo di {x.inquilino.nome}<select name="ruolo" defaultValue={x.ruolo}><Opzioni voci={RUOLI} /></select></label>
+                  <label>Dal<input type="date" name="dal" required defaultValue={x.dal} /></label>
+                  <label>Al (vuoto se ancora presente)<input type="date" name="al" defaultValue={x.al ?? ""} /></label>
+                  <div className="act"><Invia>Salva</Invia></div>
+                </form>
+              ),
+              azioni: !x.al && (
+                <details>
+                  <summary className="link" style={{ cursor: "pointer" }}>Registra uscita</summary>
+                  <form action={chiudiPersonaContratto} className="actions">
+                    <Ritorno a={ritorno} /><input type="hidden" name="id" value={x.id} />
+                    <input type="date" name="al" defaultValue={oggi} required style={{ width: "auto" }} />
+                    <Invia className="btn sm">Conferma</Invia>
+                  </form>
+                </details>
+              ),
+            }))}
+          />
           <Aggiungi label="Aggiungi conduttore, garante o occupante">
             <form action={aggiungiPersonaContratto} className="form">
               <Ritorno a={ritorno} />{hid}
@@ -117,7 +127,7 @@ export default async function Contratto({ params, searchParams }: { params: Prom
               <form action={nuovoCanone} className="form">
                 <Ritorno a={ritorno} />{hid}
                 <label>Dal<input type="date" name="dal" required defaultValue={oggi} /></label>
-                <label>Importo mensile (€)<input type="number" step="0.01" name="importo" required /></label>
+                <label>Importo mensile (€)<input inputMode="decimal" autoComplete="off" name="importo" required /></label>
                 <label>Causale<select name="causale"><Opzioni voci={[["istat", "Aggiornamento ISTAT"], ["rinegoziazione", "Rinegoziazione"], ["riduzione", "Riduzione"], ["altro", "Altro"], ["iniziale", "Canone iniziale (correzione)"]]} /></select></label>
                 <div className="act"><Invia>Registra</Invia></div>
               </form>
@@ -145,7 +155,7 @@ export default async function Contratto({ params, searchParams }: { params: Prom
                         ) : (
                           <form action={registraIncasso} className="actions" style={{ justifyContent: "flex-end" }}>
                             {hid}<input type="hidden" name="mese" value={m} /><input type="hidden" name="giorno" value={c.giornoPagamento} />
-                            <input type="number" step="0.01" name="importo" defaultValue={atteso} aria-label="Importo incassato" style={{ width: 110 }} />
+                            <input inputMode="decimal" autoComplete="off" name="importo" defaultValue={numIt(atteso)} aria-label="Importo incassato" style={{ width: 110 }} />
                             <Invia className="btn sm">Incassato</Invia>
                           </form>
                         )}
@@ -160,28 +170,28 @@ export default async function Contratto({ params, searchParams }: { params: Prom
 
         {c.profilo === "breve" && (
           <Card titolo="Prenotazioni">
-            {pren.length ? (
-              <table>
-                <thead><tr><th>Arrivo</th><th>Partenza</th><th>Canale</th><th>Ospite</th><th className="n">Lordo</th><th className="n">Commissione</th><th></th></tr></thead>
-                <tbody>
-                  {pren.slice(0, 40).map((b) => (
-                    <tr key={b.id}><td>{data(b.arrivo)}</td><td>{data(b.partenza)}</td><td>{b.canale}</td><td>{b.ospite ?? ""}</td><td className="n">{euro(b.lordo)}</td><td className="n">{euro(b.commissione)}</td>
-                      <td className="right"><form action={eliminaPrenotazione} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={b.id} /><Invia className="link" conferma="Eliminare la prenotazione?">Elimina</Invia></form></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <Vuoto>Nessuna prenotazione.</Vuoto>}
+            <Elenco
+              imp={{ lista: `prenotazioni:${id}`, modo: "predefinito", ordine: [] }}
+              senzaOrdine
+              colonne={[{ titolo: "Arrivo" }, { titolo: "Partenza" }, { titolo: "Canale" }, { titolo: "Ospite" }, { titolo: "Lordo", n: true }, { titolo: "Commissione", n: true }]}
+              vuoto={<Vuoto>Nessuna prenotazione.</Vuoto>}
+              voci={pren.slice(0, 40).map((b) => ({
+                id: b.id, alfa: b.arrivo, seq: 0,
+                celle: [data(b.arrivo), data(b.partenza), b.canale, b.ospite ?? "", euro(b.lordo), euro(b.commissione)],
+                modulo: (
+                  <form action={aggiungiPrenotazione} className="form">
+                    <Ritorno a={ritorno} /><input type="hidden" name="id" value={b.id} />
+                    <CampiPrenotazione v={b} />
+                    <div className="act"><Invia>Salva</Invia></div>
+                  </form>
+                ),
+                azioni: <form action={eliminaPrenotazione} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={b.id} /><Invia className="link" conferma="Eliminare la prenotazione?">Elimina</Invia></form>,
+              }))}
+            />
             <Aggiungi label="Aggiungi prenotazione o riepilogo mensile">
               <form action={aggiungiPrenotazione} className="form">
                 <Ritorno a={ritorno} /><input type="hidden" name="unitaId" value={c.unitaId} />
-                <label>Arrivo<input type="date" name="arrivo" required /></label>
-                <label>Partenza<input type="date" name="partenza" required /></label>
-                <label>Canale<input name="canale" required list="canali" /></label>
-                <datalist id="canali"><option value="Airbnb" /><option value="Booking" /><option value="Diretto" /><option value="Vrbo" /></datalist>
-                <label>Ospite<input name="ospite" /></label>
-                <label>Lordo (€)<input type="number" step="0.01" name="lordo" required /></label>
-                <label>Commissione (€)<input type="number" step="0.01" name="commissione" /></label>
-                <label>Tassa di soggiorno (€)<input type="number" step="0.01" name="tassaSoggiorno" /></label>
+                <CampiPrenotazione />
                 <div className="act"><Invia>Aggiungi</Invia></div>
               </form>
             </Aggiungi>
@@ -189,38 +199,39 @@ export default async function Contratto({ params, searchParams }: { params: Prom
         )}
 
         <Card titolo="Garanzie">
-          {garanzie.length ? (
-            <table>
-              <thead><tr><th>Tipo</th><th>Di</th><th className="n">Importo</th><th>Date</th><th></th></tr></thead>
-              <tbody>
-                {garanzie.map((g) => (
-                  <tr key={g.id}>
-                    <td>{et(g.tipo)}<div className="sub">{g.descrizione ?? ""}</div></td>
-                    <td>{p.inquilini.find((i) => i.id === g.inquilinoId)?.nome ?? "–"}</td>
-                    <td className="n">{euro(g.importo)}</td>
-                    <td>{g.versataIl && <div>versata {data(g.versataIl)}</div>}{g.scadenza && <div className={g.scadenza < oggi && !g.restituitaIl ? "pill-m" : ""}>scade {data(g.scadenza)}</div>}{g.restituitaIl && <div>restituita {data(g.restituitaIl)}</div>}</td>
-                    <td className="right">{!g.restituitaIl && <form action={restituisciGaranzia} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={g.id} /><Invia className="link">Restituita / chiusa</Invia></form>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <Vuoto>Nessuna garanzia.</Vuoto>}
+          <Elenco
+            imp={impostazioneOrdine(p, `garanzie:${id}`)}
+            colonne={[{ titolo: "Tipo" }, { titolo: "Di" }, { titolo: "Importo", n: true }, { titolo: "Date" }]}
+            vuoto={<Vuoto>Nessuna garanzia.</Vuoto>}
+            voci={garanzie.map((g) => ({
+              id: g.id, alfa: et(g.tipo), seq: g.seq,
+              celle: [
+                <>{et(g.tipo)}<div className="sub">{g.descrizione ?? ""}</div></>,
+                p.inquilini.find((i) => i.id === g.inquilinoId)?.nome ?? "–",
+                euro(g.importo),
+                <>{g.versataIl && <div>versata {data(g.versataIl)}</div>}{g.scadenza && <div className={g.scadenza < oggi && !g.restituitaIl ? "pill-m" : ""}>scade {data(g.scadenza)}</div>}{g.restituitaIl && <div>restituita {data(g.restituitaIl)}</div>}</>,
+              ],
+              modulo: (
+                <form action={aggiungiGaranzia} className="form">
+                  <Ritorno a={ritorno} /><input type="hidden" name="id" value={g.id} />
+                  <CampiGaranzia v={g} persone={opzPersone} />
+                  <div className="act"><Invia>Salva</Invia></div>
+                </form>
+              ),
+              azioni: !g.restituitaIl && <form action={restituisciGaranzia} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={g.id} /><Invia className="link">Restituita / chiusa</Invia></form>,
+            }))}
+          />
           <Aggiungi label="Aggiungi garanzia">
             <form action={aggiungiGaranzia} className="form">
               <Ritorno a={ritorno} />{hid}
-              <label>Tipo<select name="tipo"><Opzioni voci={[["deposito", "Deposito cauzionale"], ["fideiussione_bancaria", "Fideiussione bancaria"], ["fideiussione_assicurativa", "Fideiussione assicurativa"], ["garante", "Garante"]]} /></select></label>
-              <label>Prestata da<select name="inquilinoId"><Opzioni vuota="—" voci={persone.map((x) => [x.inquilinoId, x.inquilino.nome])} /></select></label>
-              <label>Importo (€)<input type="number" step="0.01" name="importo" /></label>
-              <label>Versata il<input type="date" name="versataIl" /></label>
-              <label>Scadenza<input type="date" name="scadenza" /></label>
-              <label className="full">Descrizione<input name="descrizione" /></label>
+              <CampiGaranzia persone={opzPersone} />
               <div className="act"><Invia>Aggiungi</Invia></div>
             </form>
           </Aggiungi>
         </Card>
 
         <Card titolo="Documenti del contratto">
-          <ElencoDocumenti docs={p.documenti.filter((d) => d.contrattoId === id)} oggi={oggi} />
+          <ElencoDocumenti p={p} lista={`documenti:${id}`} ritorno={ritorno} docs={p.documenti.filter((d) => d.contrattoId === id)} oggi={oggi} />
           <CaricaDocumento ritorno={ritorno} collega={{ contrattoId: id, immobileId: imm?.id }} />
         </Card>
 

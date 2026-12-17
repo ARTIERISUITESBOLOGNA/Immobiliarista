@@ -21,6 +21,8 @@ import {
   doublePrecision,
   uniqueIndex,
   index,
+  bigserial,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
@@ -31,6 +33,8 @@ const ws = () =>
 const euro = (name: string) => numeric(name, { precision: 14, scale: 2, mode: "number" });
 const giorno = (name: string) => date(name, { mode: "string" });
 const creato = () => timestamp("creato_il", { withTimezone: true }).notNull().defaultNow();
+/** Numero progressivo di inserimento: serve a ordinare gli elenchi "per inserimento". */
+const seq = () => bigserial("seq", { mode: "number" }).notNull();
 
 // ---------------------------------------------------------------- Accesso
 
@@ -68,6 +72,7 @@ export const sessioni = pgTable("sessioni", {
 
 export const soggetti = pgTable("soggetti", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   tipo: text("tipo", { enum: ["persona", "societa"] }).notNull(),
   nome: text("nome").notNull(),
@@ -81,6 +86,7 @@ export const soggetti = pgTable("soggetti", {
 /** Nomi con cui un titolare compare nei documenti (es. "Rossi M.", "Eredi Rossi"). */
 export const aliasSoggetti = pgTable("alias_soggetti", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   soggettoId: text("soggetto_id")
     .notNull()
@@ -92,6 +98,7 @@ export const aliasSoggetti = pgTable("alias_soggetti", {
 
 export const immobili = pgTable("immobili", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   nome: text("nome").notNull(),
   indirizzo: text("indirizzo").notNull(),
@@ -127,6 +134,7 @@ export const statiImmobile = pgTable("stati_immobile", {
 /** Unità catastale: identificativo stabile; i dati catastali sono versionati. */
 export const unita = pgTable("unita", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   immobileId: text("immobile_id")
     .notNull()
@@ -179,6 +187,7 @@ export const quote = pgTable("quote", {
 
 export const mutui = pgTable("mutui", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   immobileId: text("immobile_id")
     .notNull()
@@ -208,6 +217,7 @@ export const VOCI_ACQUISTO = [
 
 export const costiAcquisto = pgTable("costi_acquisto", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   immobileId: text("immobile_id")
     .notNull()
@@ -223,6 +233,7 @@ export const costiAcquisto = pgTable("costi_acquisto", {
 
 export const manutenzioni = pgTable("manutenzioni", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   immobileId: text("immobile_id")
     .notNull()
@@ -243,6 +254,7 @@ export const manutenzioni = pgTable("manutenzioni", {
 
 export const valutazioni = pgTable("valutazioni", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   immobileId: text("immobile_id")
     .notNull()
@@ -273,6 +285,7 @@ export const quotazioniOmi = pgTable("quotazioni_omi", {
 
 export const condomini = pgTable("condomini", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   nome: text("nome").notNull(),
   codiceFiscale: text("codice_fiscale"),
@@ -284,6 +297,7 @@ export const condomini = pgTable("condomini", {
 /** Collega le unità del cliente al condominio, con i millesimi di proprietà. */
 export const unitaCondominio = pgTable("unita_condominio", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   condominioId: text("condominio_id")
     .notNull()
@@ -311,6 +325,7 @@ export const amministratori = pgTable("amministratori", {
 
 export const rateCondominiali = pgTable("rate_condominiali", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   condominioId: text("condominio_id")
     .notNull()
@@ -358,6 +373,7 @@ export const righeRiparto = pgTable("righe_riparto", {
 
 export const vociRiparto = pgTable("voci_riparto", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   rigaId: text("riga_id")
     .notNull()
@@ -373,6 +389,7 @@ export const vociRiparto = pgTable("voci_riparto", {
 
 export const inquilini = pgTable("inquilini", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   tipo: text("tipo", { enum: ["persona", "societa"] }).notNull().default("persona"),
   nome: text("nome").notNull(),
@@ -392,6 +409,7 @@ export const PROFILI_CONTRATTO = ["lungo", "commerciale", "breve"] as const;
 
 export const contratti = pgTable("contratti", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   unitaId: text("unita_id")
     .notNull()
@@ -417,6 +435,7 @@ export const contratti = pgTable("contratti", {
 
 export const contrattiInquilini = pgTable("contratti_inquilini", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   contrattoId: text("contratto_id")
     .notNull()
@@ -445,6 +464,7 @@ export const versioniCanone = pgTable("versioni_canone", {
 
 export const garanzie = pgTable("garanzie", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   contrattoId: text("contratto_id").references(() => contratti.id, { onDelete: "cascade" }),
   inquilinoId: text("inquilino_id").references(() => inquilini.id),
@@ -459,6 +479,7 @@ export const garanzie = pgTable("garanzie", {
 
 export const noteInquilini = pgTable("note_inquilini", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   inquilinoId: text("inquilino_id")
     .notNull()
@@ -541,6 +562,7 @@ export const scadenzeChiuse = pgTable(
 
 export const parametriFiscali = pgTable("parametri_fiscali", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   anno: integer("anno").notNull(),
   comune: text("comune"),
@@ -552,6 +574,7 @@ export const parametriFiscali = pgTable("parametri_fiscali", {
 
 export const documenti = pgTable("documenti", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   nomeFile: text("nome_file").notNull(),
   mime: text("mime").notNull(),
@@ -576,6 +599,7 @@ export const documenti = pgTable("documenti", {
 
 export const casellePosta = pgTable("caselle_posta", {
   id: id(),
+  seq: seq(),
   workspaceId: ws(),
   nome: text("nome").notNull(),
   tipo: text("tipo", { enum: ["pec", "gmail", "imap"] }).notNull(),
@@ -607,4 +631,20 @@ export const comunicazioni = pgTable(
     stato: text("stato", { enum: ["nuova", "confermata", "scartata"] }).notNull().default("nuova"),
   },
   (t) => [uniqueIndex("comunicazioni_msg_idx").on(t.workspaceId, t.messageId)],
+);
+
+// ---------------------------------------------------------------- Preferenze di visualizzazione
+
+export const MODI_ORDINE = ["predefinito", "alfabetico", "inserimento", "manuale"] as const;
+
+/** Come è ordinato ogni elenco (es. "costi:<immobileId>"); con "manuale" l'ordine trascinato degli id. */
+export const ordinamenti = pgTable(
+  "ordinamenti",
+  {
+    workspaceId: ws(),
+    lista: text("lista").notNull(),
+    modo: text("modo", { enum: MODI_ORDINE }).notNull().default("predefinito"),
+    ordine: jsonb("ordine").$type<string[]>().notNull().default([]),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.lista] })],
 );

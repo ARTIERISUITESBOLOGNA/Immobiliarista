@@ -8,6 +8,7 @@ import { esegui, richiesto } from "@/lib/azione";
 import { nuovaVersione } from "@/lib/storico";
 import { immobileDiUnita } from "@/lib/calcoli";
 import { aggiungiGiorni } from "@/lib/date";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 
 type Ruolo = "conduttore" | "co_conduttore" | "garante" | "occupante";
 
@@ -110,6 +111,13 @@ export async function riattivaContratto(fd: FormData) {
 
 export async function aggiungiPersonaContratto(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
+    const id = f.o(fd, "id");
+    if (id) {
+      await creaOAggiorna(db, s.contrattiInquilini, ws, id, {
+        ruolo: (f.o(fd, "ruolo") ?? "co_conduttore") as Ruolo, dal: richiesto(f.o(fd, "dal"), "data"), al: f.o(fd, "al"),
+      });
+      return "Modifiche salvate.";
+    }
     let inquilinoId = f.o(fd, "inquilinoId");
     const nome = f.o(fd, "nuovoNome");
     if (!inquilinoId && nome) inquilinoId = (await db.insert(s.inquilini).values({ workspaceId: ws, nome }).returning())[0].id;
@@ -129,11 +137,14 @@ export async function chiudiPersonaContratto(fd: FormData) {
 
 export async function aggiungiGaranzia(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.garanzie).values({
-      workspaceId: ws, contrattoId: f.o(fd, "contrattoId"), inquilinoId: f.o(fd, "inquilinoId"),
+    const id = f.o(fd, "id");
+    const v = {
+      inquilinoId: f.o(fd, "inquilinoId"),
       tipo: f.s(fd, "tipo") as "deposito", importo: f.d(fd, "importo"), descrizione: f.o(fd, "descrizione"),
       versataIl: f.o(fd, "versataIl"), scadenza: f.o(fd, "scadenza"),
-    });
+    };
+    const r = await creaOAggiorna(db, s.garanzie, ws, id, id ? { ...v, restituitaIl: f.o(fd, "restituitaIl") } : { ...v, contrattoId: f.o(fd, "contrattoId") });
+    return esitoSalva(r, "Garanzia aggiunta.");
   });
 }
 
@@ -146,11 +157,14 @@ export async function restituisciGaranzia(fd: FormData) {
 
 export async function aggiungiPrenotazione(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.prenotazioni).values({
-      workspaceId: ws, unitaId: f.s(fd, "unitaId"), canale: richiesto(f.o(fd, "canale"), "canale"), ospite: f.o(fd, "ospite"),
+    const id = f.o(fd, "id");
+    const v = {
+      canale: richiesto(f.o(fd, "canale"), "canale"), ospite: f.o(fd, "ospite"),
       arrivo: richiesto(f.o(fd, "arrivo"), "arrivo"), partenza: richiesto(f.o(fd, "partenza"), "partenza"),
       lordo: richiesto(f.d(fd, "lordo"), "importo lordo"), commissione: f.d(fd, "commissione"), tassaSoggiorno: f.d(fd, "tassaSoggiorno"),
-    });
+    };
+    const r = await creaOAggiorna(db, s.prenotazioni, ws, id, id ? v : { ...v, unitaId: f.s(fd, "unitaId") });
+    return esitoSalva(r, "Prenotazione aggiunta.");
   });
 }
 
@@ -197,10 +211,10 @@ export async function archiviaInquilino(fd: FormData) {
 
 export async function aggiungiNota(fd: FormData) {
   return esegui(fd, async ({ db, ws, utente }) => {
-    await db.insert(s.noteInquilini).values({
-      workspaceId: ws, inquilinoId: f.s(fd, "inquilinoId"), data: richiesto(f.o(fd, "data"), "data"), canale: f.o(fd, "canale") ?? "Nota",
-      testo: richiesto(f.o(fd, "testo"), "testo"), autore: utente.nome, richiestaIntervento: f.b(fd, "richiestaIntervento"),
-    });
+    const id = f.o(fd, "id");
+    const v = { data: richiesto(f.o(fd, "data"), "data"), canale: f.o(fd, "canale") ?? "Nota", testo: richiesto(f.o(fd, "testo"), "testo"), richiestaIntervento: f.b(fd, "richiestaIntervento") };
+    const r = await creaOAggiorna(db, s.noteInquilini, ws, id, id ? v : { ...v, inquilinoId: f.s(fd, "inquilinoId"), autore: utente.nome });
+    return esitoSalva(r, "Nota aggiunta.");
   });
 }
 

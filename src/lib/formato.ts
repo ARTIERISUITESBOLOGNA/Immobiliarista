@@ -88,3 +88,12 @@ export const ETICHETTE: Record<string, string> = {
 };
 
 export const et = (k: string | null | undefined) => (k ? ETICHETTE[k] ?? k : "–");
+
+const numCampo = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 6 });
+
+/** Valore precompilato di una casella numerica: "1.278,23" (virgola decimale, punto migliaia). */
+export function numIt(v: number | string | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "";
+  if (typeof v === "string") return v;
+  return Number.isFinite(v) ? numCampo.format(v) : "";
+}

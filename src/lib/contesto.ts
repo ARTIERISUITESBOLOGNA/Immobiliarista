@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { richiediUtente } from "./auth";
 import { caricaPortafoglio } from "./portafoglio";
 import { oggi } from "./date";
+import { leggiNumeroIt } from "./numeri";
 
 export const COOKIE_TITOLARE = "titolare";
 
@@ -31,14 +32,9 @@ export const f = {
   n(fd: FormData, k: string): number | null {
     return f.d(fd, k);
   },
-  /** Numero con decimali: accetta "1.234,56" e "1234.56". */
+  /** Numero scritto all'italiana: virgola per i decimali, punto per le migliaia ("1.234,56"). */
   d(fd: FormData, k: string): number | null {
-    let v = String(fd.get(k) ?? "").trim();
-    if (v === "") return null;
-    if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
-    const n = Number(v);
-    if (!Number.isFinite(n)) throw new Error(`Valore non valido per ${k}`);
-    return n;
+    return leggiNumeroIt(String(fd.get(k) ?? ""), k);
   },
   b(fd: FormData, k: string): boolean {
     return fd.get(k) === "on" || fd.get(k) === "true";

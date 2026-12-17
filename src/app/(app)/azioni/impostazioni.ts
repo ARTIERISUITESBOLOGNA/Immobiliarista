@@ -4,6 +4,7 @@ import * as s from "@/db/schema";
 import type { Db } from "@/db";
 import { f } from "@/lib/contesto";
 import { esegui, richiesto } from "@/lib/azione";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 import { cifra, hashPassword } from "@/lib/sicurezza";
 import { PRESET, provaCasella, sincronizza } from "@/lib/posta";
 
@@ -81,10 +82,11 @@ export async function eliminaCasella(fd: FormData) {
 
 export async function aggiungiParametro(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.parametriFiscali).values({
-      workspaceId: ws, anno: richiesto(f.n(fd, "anno"), "anno"), comune: f.o(fd, "comune"),
+    const r = await creaOAggiorna(db, s.parametriFiscali, ws, f.o(fd, "id"), {
+      anno: richiesto(f.n(fd, "anno"), "anno"), comune: f.o(fd, "comune"),
       aliquotaImuPerMille: richiesto(f.d(fd, "aliquota"), "aliquota"), note: f.o(fd, "note"),
     });
+    return esitoSalva(r, "Aliquota aggiunta.");
   });
 }
 
@@ -105,6 +107,18 @@ export async function aggiungiUtente(fd: FormData) {
       passwordHash: hashPassword(pw), ruolo: (f.o(fd, "ruolo") ?? "lettura") as "lettura",
     });
     return "Utente aggiunto.";
+  });
+}
+
+export async function modificaUtente(fd: FormData) {
+  return esegui(fd, async ({ db, ws, utente }) => {
+    if (utente.ruolo !== "admin") throw new Error("Solo un amministratore può modificare gli utenti.");
+    const id = f.s(fd, "id");
+    const ruolo = f.o(fd, "ruolo") ?? "lettura";
+    if (!["lettura", "commercialista", "editor", "admin"].includes(ruolo)) throw new Error("Ruolo non valido.");
+    if (id === utente.id && ruolo !== "admin") throw new Error("Non puoi togliere a te stesso il ruolo di amministratore.");
+    await creaOAggiorna(db, s.utenti, ws, id, { nome: richiesto(f.o(fd, "nome"), "nome"), email: richiesto(f.o(fd, "email"), "email").toLowerCase(), ruolo });
+    return "Utente modificato.";
   });
 }
 

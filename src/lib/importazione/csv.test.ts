@@ -56,3 +56,18 @@ describe("valori", () => {
     expect(r.errori).toHaveLength(1);
   });
 });
+
+import { leggiNumeroIt } from "../numeri";
+describe("caselle numeriche", () => {
+  it("punto sempre migliaia, virgola decimale", () => {
+    expect(leggiNumeroIt("1.234,56")).toBe(1234.56);
+    expect(leggiNumeroIt("1.234")).toBe(1234);
+    expect(leggiNumeroIt("45,123")).toBe(45.123);
+    expect(leggiNumeroIt("3.245 €")).toBe(3245);
+    expect(leggiNumeroIt("1.250.000")).toBe(1250000);
+    expect(leggiNumeroIt("21%")).toBe(21);
+    expect(leggiNumeroIt("")).toBeNull();
+    expect(() => leggiNumeroIt("1,2,3")).toThrow();
+    expect(() => leggiNumeroIt("abc")).toThrow();
+  });
+});

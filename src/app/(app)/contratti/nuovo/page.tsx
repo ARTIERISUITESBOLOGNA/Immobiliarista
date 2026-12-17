@@ -4,6 +4,7 @@ import { Ritorno } from "@/components/campi";
 import { CampiContratto } from "@/components/campiContratto";
 import { Invia } from "@/components/Invia";
 import { creaContratto } from "../../azioni/locazioni";
+import { numIt } from "@/lib/formato";
 
 export const metadata = { title: "Nuovo contratto" };
 
@@ -32,8 +33,8 @@ export default async function NuovoContratto({ searchParams }: { searchParams: P
               </select>
             </label>
             <CampiContratto v={{ tipo: sp.tipo, dataInizio: sp.dataInizio, dataFine: sp.dataFine, regime: sp.regime, estremiRegistrazione: sp.registrazione ?? null }} />
-            <label>Canone mensile iniziale (€)<input type="number" step="0.01" name="canone" defaultValue={sp.canone ?? ""} /></label>
-            <label>Deposito cauzionale (€)<input type="number" step="0.01" name="deposito" /></label>
+            <label>Canone mensile iniziale (€)<input inputMode="decimal" autoComplete="off" name="canone" defaultValue={numIt(sp.canone ?? "")} /></label>
+            <label>Deposito cauzionale (€)<input inputMode="decimal" autoComplete="off" name="deposito" /></label>
             <label className="chk full"><input type="checkbox" name="aggiornaStato" />Aggiungi anche il periodo &quot;locato&quot; (o affitto breve) nei periodi dell&apos;immobile</label>
             <label className="chk full"><input type="checkbox" name="passateGestite" defaultChecked />Contratto già in essere: considera incassati i canoni passati (resta in sospeso solo da oggi in poi)</label>
           </div>

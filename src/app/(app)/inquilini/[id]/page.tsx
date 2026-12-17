@@ -8,7 +8,10 @@ import { Ritorno } from "@/components/campi";
 import { CampiInquilino } from "@/components/campiInquilino";
 import { ElencoDocumenti, CaricaDocumento } from "@/components/Documenti";
 import { Invia } from "@/components/Invia";
-import { aggiungiNota, archiviaInquilino, eliminaNota, salvaInquilino } from "../../azioni/locazioni";
+import { aggiungiGaranzia, aggiungiNota, archiviaInquilino, eliminaNota, salvaInquilino } from "../../azioni/locazioni";
+import { Elenco } from "@/components/Elenco";
+import { CampiGaranzia, CampiNota } from "@/components/campiLocazione";
+import { impostazioneOrdine } from "@/lib/ordinamento";
 
 export const metadata = { title: "Inquilino" };
 
@@ -61,34 +64,56 @@ export default async function Inquilino({ params, searchParams }: { params: Prom
             }) : <Vuoto>Nessun contratto.</Vuoto>}
           </Card>
           <Card titolo="Garanzie">
-            {garanzie.length ? garanzie.map((g) => (
-              <div key={g.id} className="ev">
-                <b>{et(g.tipo)}</b> {g.importo ? `· ${euro(g.importo)}` : ""} {g.restituitaIl ? <Tag>Restituita</Tag> : g.scadenza && g.scadenza < oggi ? <Tag tono="m">Scaduta</Tag> : <Tag tono="o">In corso</Tag>}
-                <div className="sub">{[g.descrizione, g.versataIl && `versata ${data(g.versataIl)}`, g.scadenza && `scade ${data(g.scadenza)}`, g.restituitaIl && `restituita ${data(g.restituitaIl)}`].filter(Boolean).join(" · ")}</div>
-              </div>
-            )) : <Vuoto>Nessuna garanzia. Si aggiungono dalla scheda del contratto.</Vuoto>}
+            <Elenco
+              imp={impostazioneOrdine(p, `garanzie-inq:${id}`)}
+              vuoto={<Vuoto>Nessuna garanzia. Si aggiungono dalla scheda del contratto.</Vuoto>}
+              voci={garanzie.map((g) => ({
+                id: g.id, alfa: et(g.tipo), seq: g.seq,
+                celle: [
+                  <div key="g">
+                    <b>{et(g.tipo)}</b> {g.importo ? `· ${euro(g.importo)}` : ""} {g.restituitaIl ? <Tag>Restituita</Tag> : g.scadenza && g.scadenza < oggi ? <Tag tono="m">Scaduta</Tag> : <Tag tono="o">In corso</Tag>}
+                    <div className="sub">{[g.descrizione, g.versataIl && `versata ${data(g.versataIl)}`, g.scadenza && `scade ${data(g.scadenza)}`, g.restituitaIl && `restituita ${data(g.restituitaIl)}`].filter(Boolean).join(" · ")}</div>
+                  </div>,
+                ],
+                modulo: (
+                  <form action={aggiungiGaranzia} className="form">
+                    <Ritorno a={ritorno} /><input type="hidden" name="id" value={g.id} />
+                    <CampiGaranzia v={g} persone={[[id, i.nome]]} />
+                    <div className="act"><Invia>Salva</Invia></div>
+                  </form>
+                ),
+              }))}
+            />
           </Card>
         </div>
         <div className="grid" style={{ alignContent: "start" }}>
           <Card titolo="Note e comunicazioni">
             <form action={aggiungiNota} className="form">
               <Ritorno a={ritorno} /><input type="hidden" name="inquilinoId" value={id} />
-              <label>Data<input type="date" name="data" defaultValue={oggi} required /></label>
-              <label>Canale<input name="canale" list="canali-nota" defaultValue="Telefono" /></label>
-              <datalist id="canali-nota">{["Telefono", "Email", "PEC", "WhatsApp", "Di persona", "Raccomandata", "Nota"].map((c) => <option key={c} value={c} />)}</datalist>
-              <label className="full">Testo<textarea name="testo" required /></label>
-              <label className="chk"><input type="checkbox" name="richiestaIntervento" />Richiesta di intervento</label>
+              <CampiNota oggi={oggi} />
               <div className="act"><Invia>Aggiungi nota</Invia></div>
             </form>
             <div className="mt">
-              {note.map((n) => (
-                <div key={n.id} className="ev">
-                  <div className="sub">{data(n.data)} · {n.canale}{n.autore ? ` · ${n.autore}` : ""} {n.richiestaIntervento && <Tag tono="w">Intervento</Tag>}
-                    <form action={eliminaNota} className="inline"> <Ritorno a={ritorno} /><input type="hidden" name="id" value={n.id} /><Invia className="link" conferma="Eliminare la nota?">elimina</Invia></form>
-                  </div>
-                  <div style={{ whiteSpace: "pre-line" }}>{n.testo}</div>
-                </div>
-              ))}
+              <Elenco
+                imp={impostazioneOrdine(p, `note:${id}`)}
+                voci={note.map((n) => ({
+                  id: n.id, alfa: n.testo, seq: n.seq,
+                  celle: [
+                    <div key="n">
+                      <div className="sub">{data(n.data)} · {n.canale}{n.autore ? ` · ${n.autore}` : ""} {n.richiestaIntervento && <Tag tono="w">Intervento</Tag>}</div>
+                      <div style={{ whiteSpace: "pre-line" }}>{n.testo}</div>
+                    </div>,
+                  ],
+                  modulo: (
+                    <form action={aggiungiNota} className="form">
+                      <Ritorno a={ritorno} /><input type="hidden" name="id" value={n.id} />
+                      <CampiNota v={n} oggi={oggi} />
+                      <div className="act"><Invia>Salva</Invia></div>
+                    </form>
+                  ),
+                  azioni: <form action={eliminaNota} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={n.id} /><Invia className="link" conferma="Eliminare la nota?">Elimina</Invia></form>,
+                }))}
+              />
               {comunicazioni.map((c) => (
                 <div key={c.id} className="ev"><div className="sub">{data(c.ricevutaIl.toISOString().slice(0, 10))} · {et(c.canale)}</div><div>{c.oggetto}</div></div>
               ))}
@@ -96,7 +121,7 @@ export default async function Inquilino({ params, searchParams }: { params: Prom
             </div>
           </Card>
           <Card titolo="Documenti">
-            <ElencoDocumenti docs={docs} oggi={oggi} />
+            <ElencoDocumenti p={p} lista={`documenti:${id}`} ritorno={ritorno} docs={docs} oggi={oggi} />
             <CaricaDocumento ritorno={ritorno} collega={{ inquilinoId: id }} />
           </Card>
           <form action={archiviaInquilino}>

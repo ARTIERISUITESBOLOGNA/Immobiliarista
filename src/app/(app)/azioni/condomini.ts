@@ -1,11 +1,12 @@
 "use server";
 import { and, eq, inArray } from "drizzle-orm";
 import * as s from "@/db/schema";
-import { f } from "@/lib/contesto";
+import { f, type Contesto } from "@/lib/contesto";
 import { esegui, richiesto } from "@/lib/azione";
 import { nuovaVersione } from "@/lib/storico";
 import { aggiungiMesi } from "@/lib/date";
 import { quoteAl } from "@/lib/calcoli";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 
 export async function salvaCondominio(fd: FormData) {
   return esegui(fd, async ({ db, ws, oggi }) => {
@@ -147,5 +148,57 @@ export async function ripartoManuale(fd: FormData) {
       await tx.insert(s.vociRiparto).values(voci.map((v) => ({ workspaceId: ws, rigaId: riga.id, ...v })));
     });
     return `Riparto ${tipo} ${anno} inserito.`;
+  });
+}
+
+export async function modificaRata(fd: FormData) {
+  return esegui(fd, async ({ db, ws }) => {
+    const id = f.s(fd, "id");
+    const v = {
+      unitaId: f.o(fd, "unitaId"),
+      tipo: (f.o(fd, "tipo") ?? "ordinaria") as "ordinaria",
+      descrizione: richiesto(f.o(fd, "descrizione"), "descrizione"),
+      importo: richiesto(f.d(fd, "importo"), "importo"),
+      scadenza: richiesto(f.o(fd, "scadenza"), "scadenza"),
+      quotaInquilino: f.d(fd, "quotaInquilino"),
+      iban: f.o(fd, "iban")?.replace(/\s/g, "").toUpperCase() ?? null,
+    };
+    await creaOAggiorna(db, s.rateCondominiali, ws, id, v);
+    // Se la rata è già pagata, il movimento di cassa segue importo e descrizione.
+    await db.update(s.movimenti).set({ importo: v.importo, descrizione: v.descrizione })
+      .where(and(eq(s.movimenti.workspaceId, ws), eq(s.movimenti.origineTipo, "rata"), eq(s.movimenti.origineId, id)));
+    return "Rata modificata.";
+  });
+}
+
+/** Nei riparti inseriti a mano il totale della riga segue la somma delle voci. */
+async function ricalcolaTotaleManuale(db: Contesto["db"], p: Contesto["p"], ws: string, rigaId: string) {
+  const riga = p.righe.find((r) => r.id === rigaId);
+  const es = p.esercizi.find((e) => e.id === riga?.esercizioId);
+  if (!riga || !es || es.documentoId) return;
+  const voci = await db.select({ importo: s.vociRiparto.importo }).from(s.vociRiparto).where(and(eq(s.vociRiparto.rigaId, rigaId), eq(s.vociRiparto.workspaceId, ws)));
+  await db.update(s.righeRiparto).set({ totale: voci.reduce((a, v) => a + v.importo, 0) }).where(and(eq(s.righeRiparto.id, rigaId), eq(s.righeRiparto.workspaceId, ws)));
+}
+
+/** Aggiunge o corregge una voce di spesa di una riga del riparto. */
+export async function salvaVoce(fd: FormData) {
+  return esegui(fd, async ({ db, ws, p }) => {
+    const id = f.o(fd, "id");
+    const valori = { voce: richiesto(f.o(fd, "voce"), "voce"), tabella: f.o(fd, "tabella"), importo: richiesto(f.d(fd, "importo"), "importo") };
+    const rigaId = id ? p.voci.find((v) => v.id === id)?.rigaId : f.s(fd, "rigaId");
+    if (!rigaId) throw new Error("Voce non trovata: ricarica la pagina.");
+    const r = await creaOAggiorna(db, s.vociRiparto, ws, id, id ? valori : { ...valori, rigaId });
+    await ricalcolaTotaleManuale(db, p, ws, rigaId);
+    return esitoSalva(r, "Voce aggiunta.");
+  });
+}
+
+export async function eliminaVoce(fd: FormData) {
+  return esegui(fd, async ({ db, ws, p }) => {
+    const id = f.s(fd, "id");
+    const rigaId = p.voci.find((v) => v.id === id)?.rigaId;
+    await db.delete(s.vociRiparto).where(and(eq(s.vociRiparto.id, id), eq(s.vociRiparto.workspaceId, ws)));
+    if (rigaId) await ricalcolaTotaleManuale(db, p, ws, rigaId);
+    return "Voce eliminata.";
   });
 }

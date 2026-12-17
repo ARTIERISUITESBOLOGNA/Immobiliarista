@@ -66,7 +66,7 @@ export default async function Immobile({ params, searchParams }: { params: Promi
         {scheda === "storico" && <Storico {...props} />}
         {scheda === "documenti" && (
           <Card titolo="Documenti dell'immobile">
-            <ElencoDocumenti docs={p.documenti.filter((d) => d.immobileId === id)} oggi={oggi} />
+            <ElencoDocumenti p={p} lista={`documenti:${id}`} ritorno={ritorno} docs={p.documenti.filter((d) => d.immobileId === id)} oggi={oggi} />
             <CaricaDocumento ritorno={ritorno} collega={{ immobileId: id }} />
           </Card>
         )}

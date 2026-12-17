@@ -6,6 +6,8 @@ import { contesto, f } from "@/lib/contesto";
 import { richiediEditor } from "@/lib/auth";
 import { canoniMese, immobileDiUnita } from "@/lib/calcoli";
 import { giornoNelMese } from "@/lib/date";
+import { esegui, richiesto } from "@/lib/azione";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 
 /** Segna una scadenza come fatta. Canoni → registra l'incasso; rate → pagata; manuali → fatta. */
 export async function segnaFatta(fd: FormData) {
@@ -55,14 +57,15 @@ export async function riapri(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Crea o modifica (con id) una scadenza inserita a mano. */
 export async function nuovaScadenza(fd: FormData) {
-  await richiediEditor();
-  const { db, ws } = await contesto();
-  await db.insert(s.scadenze).values({
-    workspaceId: ws, data: f.s(fd, "data"), titolo: f.s(fd, "titolo"), categoria: f.s(fd, "categoria") || "Altro",
-    importo: f.d(fd, "importo"), immobileId: f.o(fd, "immobileId"), note: f.o(fd, "note"),
+  return esegui(fd, async ({ db, ws }) => {
+    const r = await creaOAggiorna(db, s.scadenze, ws, f.o(fd, "id"), {
+      data: richiesto(f.o(fd, "data"), "data"), titolo: richiesto(f.o(fd, "titolo"), "descrizione"), categoria: f.o(fd, "categoria") ?? "Altro",
+      importo: f.d(fd, "importo"), immobileId: f.o(fd, "immobileId"), note: f.o(fd, "note"),
+    });
+    return esitoSalva(r, "Scadenza aggiunta.");
   });
-  revalidatePath("/", "layout");
 }
 
 export async function eliminaScadenza(fd: FormData) {

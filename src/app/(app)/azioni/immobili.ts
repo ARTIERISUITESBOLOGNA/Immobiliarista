@@ -11,6 +11,7 @@ import { eliminaPeriodo, inserisciPeriodo, modificaPeriodo } from "@/lib/periodi
 import { posizionaImmobile, posizionaMancanti } from "@/lib/geocodifica";
 import { revalidatePath } from "next/cache";
 import { richiediEditor } from "@/lib/auth";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 import { contesto } from "@/lib/contesto";
 
 type Stato = (typeof s.STATI_IMMOBILE)[number];
@@ -242,35 +243,41 @@ export async function cambiaTitolarita(fd: FormData) {
 
 export async function aggiungiCosto(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.costiAcquisto).values({
-      workspaceId: ws, immobileId: f.s(fd, "immobileId"), voce: f.s(fd, "voce") as Voce, descrizione: f.o(fd, "descrizione"),
-      importo: richiesto(f.d(fd, "importo"), "importo"), data: richiesto(f.o(fd, "data"), "data"), fornitore: f.o(fd, "fornitore"), soggettoId: f.o(fd, "soggettoId"),
+    const r = await creaOAggiorna(db, s.costiAcquisto, ws, f.o(fd, "id"), {
+      immobileId: f.s(fd, "immobileId"), voce: f.s(fd, "voce") as Voce, descrizione: f.o(fd, "descrizione"),
+      importo: richiesto(f.d(fd, "importo"), "importo"), data: richiesto(f.o(fd, "data"), "data"), fornitore: f.o(fd, "fornitore"),
     });
+    return esitoSalva(r, "Spesa aggiunta.");
   });
 }
 
 export async function aggiungiManutenzione(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.manutenzioni).values({
-      workspaceId: ws, immobileId: f.s(fd, "immobileId"), data: richiesto(f.o(fd, "data"), "data"), descrizione: richiesto(f.o(fd, "descrizione"), "descrizione"),
+    const r = await creaOAggiorna(db, s.manutenzioni, ws, f.o(fd, "id"), {
+      immobileId: f.s(fd, "immobileId"), data: richiesto(f.o(fd, "data"), "data"), descrizione: richiesto(f.o(fd, "descrizione"), "descrizione"),
       fornitore: f.o(fd, "fornitore"), importo: richiesto(f.d(fd, "importo"), "importo"), straordinaria: f.b(fd, "straordinaria"),
       aCarico: (f.o(fd, "aCarico") ?? "proprietario") as "proprietario", capitalizzata: f.b(fd, "capitalizzata"), bonus: f.o(fd, "bonus"),
       prossimaScadenza: f.o(fd, "prossimaScadenza"),
     });
+    return esitoSalva(r, "Intervento aggiunto.");
   });
 }
 
 export async function aggiungiValutazione(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
     const immobileId = f.s(fd, "immobileId");
+    const id = f.o(fd, "id");
+    const valori = {
+      immobileId, data: richiesto(f.o(fd, "data"), "data"), fonte: (f.o(fd, "fonte") ?? "manuale") as "manuale",
+      valore: richiesto(f.d(fd, "valore"), "valore"), valoreMin: f.d(fd, "valoreMin"), valoreMax: f.d(fd, "valoreMax"), note: f.o(fd, "note"),
+    };
+    if (id) return esitoSalva(await creaOAggiorna(db, s.valutazioni, ws, id, valori));
     const riferimento = f.b(fd, "riferimento");
     await db.transaction(async (tx) => {
       if (riferimento) await tx.update(s.valutazioni).set({ riferimento: false }).where(and(eq(s.valutazioni.workspaceId, ws), eq(s.valutazioni.immobileId, immobileId)));
-      await tx.insert(s.valutazioni).values({
-        workspaceId: ws, immobileId, data: richiesto(f.o(fd, "data"), "data"), fonte: (f.o(fd, "fonte") ?? "manuale") as "manuale",
-        valore: richiesto(f.d(fd, "valore"), "valore"), valoreMin: f.d(fd, "valoreMin"), valoreMax: f.d(fd, "valoreMax"), riferimento, note: f.o(fd, "note"),
-      });
+      await tx.insert(s.valutazioni).values({ workspaceId: ws, ...valori, riferimento });
     });
+    return "Valutazione aggiunta.";
   });
 }
 
@@ -286,11 +293,12 @@ export async function impostaRiferimento(fd: FormData) {
 
 export async function aggiungiMutuo(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.mutui).values({
-      workspaceId: ws, immobileId: f.s(fd, "immobileId"), soggettoId: f.o(fd, "soggettoId"), banca: richiesto(f.o(fd, "banca"), "banca"),
+    const r = await creaOAggiorna(db, s.mutui, ws, f.o(fd, "id"), {
+      immobileId: f.s(fd, "immobileId"), soggettoId: f.o(fd, "soggettoId"), banca: richiesto(f.o(fd, "banca"), "banca"),
       importoIniziale: f.d(fd, "importoIniziale"), rataMensile: richiesto(f.d(fd, "rataMensile"), "rata"), giornoRata: f.n(fd, "giornoRata") ?? 1,
       dataInizio: richiesto(f.o(fd, "dataInizio"), "inizio"), dataFine: richiesto(f.o(fd, "dataFine"), "fine"),
     });
+    return esitoSalva(r, "Mutuo aggiunto.");
   });
 }
 

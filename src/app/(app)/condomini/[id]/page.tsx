@@ -2,19 +2,34 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contesto } from "@/lib/contesto";
 import { amministratoreAl, immobileDiUnita, proponiAbbinamento, verificaRiga } from "@/lib/calcoli";
-import { euro, euroC, data, et } from "@/lib/formato";
+import { euro, euroC, data, et, numIt } from "@/lib/formato";
 import { Aggiungi, Card, Messaggio, Opzioni, Tag, Testata, Vuoto } from "@/components/ui";
 import { Ritorno } from "@/components/campi";
 import { SpesePerVoce } from "@/components/SpesePerVoce";
 import { ElencoDocumenti, CaricaDocumento } from "@/components/Documenti";
 import { Invia } from "@/components/Invia";
 import {
-  aggiungiRate, cambiaAmministratore, collegaUnita, confermaAbbinamento, confermaTutteNonMie, eliminaEsercizio, eliminaRata,
-  modificaMillesimi, ripartoManuale, salvaCondominio, scollegaUnita,
+  aggiungiRate, cambiaAmministratore, collegaUnita, confermaAbbinamento, confermaTutteNonMie, eliminaEsercizio, eliminaRata, eliminaVoce,
+  modificaMillesimi, modificaRata, ripartoManuale, salvaCondominio, salvaVoce, scollegaUnita,
 } from "../../azioni/condomini";
+import { Elenco } from "@/components/Elenco";
+import { impostazioneOrdine } from "@/lib/ordinamento";
 import { segnaFatta, riapri } from "../../azioni/scadenze";
 
 export const metadata = { title: "Condominio" };
+
+function ModuloVoce({ ritorno, v, rigaId }: { ritorno: string; v?: { id: string; voce: string; tabella: string | null; importo: number }; rigaId?: string }) {
+  return (
+    <form action={salvaVoce} className="form">
+      <Ritorno a={ritorno} />
+      {v ? <input type="hidden" name="id" value={v.id} /> : <input type="hidden" name="rigaId" value={rigaId} />}
+      <label className="full">Voce<input name="voce" required defaultValue={v?.voce ?? ""} /></label>
+      <label>Tabella<input name="tabella" defaultValue={v?.tabella ?? ""} placeholder="es. A" /></label>
+      <label>Importo (€)<input inputMode="decimal" autoComplete="off" name="importo" required defaultValue={numIt(v?.importo)} /></label>
+      <div className="act"><Invia>{v ? "Salva" : "Aggiungi"}</Invia></div>
+    </form>
+  );
+}
 
 export default async function Condominio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
@@ -76,30 +91,28 @@ export default async function Condominio({ params, searchParams }: { params: Pro
             </Aggiungi>
           </Card>
           <Card titolo="Le tue unità nel condominio">
-            {legami.length ? (
-              <table>
-                <tbody>
-                  {legami.map((l) => (
-                    <tr key={l.id}>
-                      <td><Link href={`/immobili/${immobileDiUnita(p, l.unitaId)?.id}?tab=condominio`}>{nomeUnita(l.unitaId)}</Link></td>
-                      <td>
-                        <form action={modificaMillesimi} className="actions">
-                          <Ritorno a={ritorno} /><input type="hidden" name="id" value={l.id} />
-                          <input type="number" step="0.001" name="millesimi" defaultValue={l.millesimi ?? ""} aria-label="Millesimi" style={{ width: 110 }} />
-                          <Invia className="btn ghost sm">Salva ‰</Invia>
-                        </form>
-                      </td>
-                      <td className="right"><form action={scollegaUnita} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={l.id} /><Invia className="link" conferma="Scollegare l'unità dal condominio?">Scollega</Invia></form></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <Vuoto>Nessuna unità collegata.</Vuoto>}
+            <Elenco
+              imp={impostazioneOrdine(p, `unitacond:${id}`)}
+              colonne={[{ titolo: "Unità" }, { titolo: "Millesimi", n: true }]}
+              vuoto={<Vuoto>Nessuna unità collegata.</Vuoto>}
+              voci={legami.map((l) => ({
+                id: l.id, alfa: nomeUnita(l.unitaId), seq: l.seq,
+                celle: [<Link key="u" href={`/immobili/${immobileDiUnita(p, l.unitaId)?.id}?tab=condominio`}>{nomeUnita(l.unitaId)}</Link>, l.millesimi == null ? "–" : `${numIt(l.millesimi)} ‰`],
+                modulo: (
+                  <form action={modificaMillesimi} className="form">
+                    <Ritorno a={ritorno} /><input type="hidden" name="id" value={l.id} />
+                    <label>Millesimi di proprietà di {nomeUnita(l.unitaId)}<input inputMode="decimal" autoComplete="off" name="millesimi" defaultValue={numIt(l.millesimi ?? "")} /></label>
+                    <div className="act"><Invia>Salva</Invia></div>
+                  </form>
+                ),
+                azioni: <form action={scollegaUnita} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={l.id} /><Invia className="link" conferma="Scollegare l'unità dal condominio?">Scollega</Invia></form>,
+              }))}
+            />
             <Aggiungi label="Collega una tua unità">
               <form action={collegaUnita} className="form">
                 <Ritorno a={ritorno} />{hid}
                 <label>Unità<select name="unitaId" required><Opzioni vuota="Scegli" voci={libere.map((u) => [u.id, nomeUnita(u.id)])} /></select></label>
-                <label>Millesimi di proprietà<input type="number" step="0.001" name="millesimi" /></label>
+                <label>Millesimi di proprietà<input inputMode="decimal" autoComplete="off" name="millesimi" /></label>
                 <div className="act"><Invia>Collega</Invia></div>
               </form>
             </Aggiungi>
@@ -140,7 +153,36 @@ export default async function Condominio({ params, searchParams }: { params: Pro
                   </div>
                   {mie.map((r) => {
                     const v = verificaRiga(p, r.id);
-                    return <div key={r.id} className="sub">✓ {r.nome} → {nomeUnita(r.unitaId)} · {euroC(v.somma)} {!v.ok && <Tag tono="m">Somma voci diversa dal totale {euroC(v.totale)}</Tag>}</div>;
+                    const voci = p.voci.filter((x) => x.rigaId === r.id);
+                    return (
+                      <div key={r.id}>
+                        <div className="sub">✓ {r.nome} → {nomeUnita(r.unitaId)} · {euroC(v.somma)} {!v.ok && <Tag tono="m">Somma voci diversa dal totale {euroC(v.totale)}</Tag>}</div>
+                        <Aggiungi label={`Voci di spesa (${voci.length}): modifica, aggiungi, cambia unità`}>
+                          <Elenco
+                            imp={impostazioneOrdine(p, `voci:${r.id}`)}
+                            colonne={[{ titolo: "Voce" }, { titolo: "Tabella" }, { titolo: "Importo", n: true }]}
+                            piede={["Totale", "", euroC(v.somma)]}
+                            voci={voci.map((x) => ({
+                              id: x.id, alfa: x.voce, seq: x.seq,
+                              celle: [x.voce, x.tabella ?? "", euroC(x.importo)],
+                              modulo: <ModuloVoce ritorno={`${ritorno}#riparti`} v={x} />,
+                              azioni: <form action={eliminaVoce} className="inline"><Ritorno a={`${ritorno}#riparti`} /><input type="hidden" name="id" value={x.id} /><Invia className="link" conferma="Eliminare la voce?">Elimina</Invia></form>,
+                            }))}
+                          />
+                          <h3 className="mt">Aggiungi voce</h3>
+                          <ModuloVoce ritorno={`${ritorno}#riparti`} rigaId={r.id} />
+                          <h3 className="mt">Unità abbinata</h3>
+                          <form action={confermaAbbinamento} className="actions">
+                            <Ritorno a={`${ritorno}#riparti`} /><input type="hidden" name="rigaId" value={r.id} />
+                            <select name="unitaId" defaultValue={r.unitaId ?? "nessuna"} style={{ width: "auto" }} aria-label="Unità">
+                              <option value="nessuna">Non è mia</option>
+                              <Opzioni voci={opzUnita} />
+                            </select>
+                            <Invia className="btn ghost sm">Salva abbinamento</Invia>
+                          </form>
+                        </Aggiungi>
+                      </div>
+                    );
                   })}
                   {daVerificare.length > 0 && (
                     <div className="scroll mt">
@@ -182,7 +224,7 @@ export default async function Condominio({ params, searchParams }: { params: Pro
               <form action={ripartoManuale} className="form">
                 <Ritorno a={`${ritorno}#riparti`} />{hid}
                 <label>Unità<select name="unitaId" required><Opzioni vuota="Scegli" voci={opzUnita} /></select></label>
-                <label>Anno<input type="number" name="anno" required defaultValue={Number(oggi.slice(0, 4))} /></label>
+                <label>Anno<input inputMode="decimal" autoComplete="off" name="anno" required defaultValue={numIt(Number(oggi.slice(0, 4)))} /></label>
                 <label>Tipo<select name="tipo"><Opzioni voci={[["preventivo", "Preventivo"], ["consuntivo", "Consuntivo"]]} /></select></label>
                 <label className="full">Voci, una per riga: voce; importo; tabella (facoltativa)<textarea name="voci" required placeholder={"Spese generali; 812,40; A\nPulizia scale; 240,00; B\nRiscaldamento; 690,00; D"} /></label>
                 <div className="act"><Invia>Inserisci</Invia></div>
@@ -192,43 +234,56 @@ export default async function Condominio({ params, searchParams }: { params: Pro
         </section>
 
         <Card titolo="Rate">
-          {rate.length ? (
-            <div className="scroll">
-              <table className="stack">
-                <thead><tr><th>Scadenza</th><th>Descrizione</th><th>Unità</th><th className="n">Importo</th><th>Stato</th><th></th></tr></thead>
-                <tbody>
-                  {rate.map((r) => (
-                    <tr key={r.id}>
-                      <td>{data(r.scadenza)}</td>
-                      <td>{r.descrizione}<div className="sub">{et(r.tipo)}{r.quotaInquilino ? ` · quota inquilino ${euro(r.quotaInquilino)}` : ""}</div></td>
-                      <td>{nomeUnita(r.unitaId)}</td>
-                      <td className="n">{euroC(r.importo)}</td>
-                      <td>{r.pagataIl ? <Tag tono="o">Pagata {data(r.pagataIl)}</Tag> : r.scadenza < oggi ? <Tag tono="m">Scaduta</Tag> : <Tag>Da pagare</Tag>}</td>
-                      <td className="right">
-                        {r.pagataIl ? (
-                          <form action={riapri} className="inline"><input type="hidden" name="chiave" value={`rata:${r.id}`} /><Invia className="link">Annulla pagamento</Invia></form>
-                        ) : (
-                          <form action={segnaFatta} className="inline"><input type="hidden" name="chiave" value={`rata:${r.id}`} /><input type="hidden" name="data" value={oggi} /><Invia className="btn sm">Pagata</Invia></form>
-                        )}{" "}
-                        <form action={eliminaRata} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={r.id} /><Invia className="link" conferma="Eliminare la rata?">Elimina</Invia></form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <Vuoto>Nessuna rata.</Vuoto>}
+          <Elenco
+            imp={impostazioneOrdine(p, `rate:${id}`)}
+            classe="stack"
+            colonne={[{ titolo: "Scadenza" }, { titolo: "Descrizione" }, { titolo: "Unità" }, { titolo: "Importo", n: true }, { titolo: "Stato" }]}
+            vuoto={<Vuoto>Nessuna rata.</Vuoto>}
+            voci={rate.map((r) => ({
+              id: r.id, alfa: r.descrizione, seq: r.seq,
+              celle: [
+                data(r.scadenza),
+                <>{r.descrizione}<div className="sub">{et(r.tipo)}{r.quotaInquilino ? ` · quota inquilino ${euro(r.quotaInquilino)}` : ""}</div></>,
+                nomeUnita(r.unitaId),
+                euroC(r.importo),
+                r.pagataIl ? <Tag tono="o">Pagata {data(r.pagataIl)}</Tag> : r.scadenza < oggi ? <Tag tono="m">Scaduta</Tag> : <Tag>Da pagare</Tag>,
+              ],
+              modulo: (
+                <form action={modificaRata} className="form">
+                  <Ritorno a={ritorno} /><input type="hidden" name="id" value={r.id} />
+                  <label>Unità<select name="unitaId" defaultValue={r.unitaId ?? ""}><Opzioni vuota="—" voci={opzUnita} /></select></label>
+                  <label>Tipo<select name="tipo" defaultValue={r.tipo}><Opzioni voci={[["ordinaria", "Ordinaria"], ["straordinaria", "Straordinaria"], ["conguaglio", "Conguaglio"]]} /></select></label>
+                  <label className="full">Descrizione<input name="descrizione" required defaultValue={r.descrizione} /></label>
+                  <label>Importo (€)<input inputMode="decimal" autoComplete="off" name="importo" required defaultValue={numIt(r.importo)} /></label>
+                  <label>Scadenza<input type="date" name="scadenza" required defaultValue={r.scadenza} /></label>
+                  <label>Quota a carico inquilino (€)<input inputMode="decimal" autoComplete="off" name="quotaInquilino" defaultValue={numIt(r.quotaInquilino)} /></label>
+                  <label>IBAN<input name="iban" defaultValue={r.iban ?? ""} /></label>
+                  <div className="act"><Invia>Salva</Invia></div>
+                </form>
+              ),
+              azioni: (
+                <>
+                  {r.pagataIl ? (
+                    <form action={riapri} className="inline"><input type="hidden" name="chiave" value={`rata:${r.id}`} /><Invia className="link">Annulla pagamento</Invia></form>
+                  ) : (
+                    <form action={segnaFatta} className="inline"><input type="hidden" name="chiave" value={`rata:${r.id}`} /><input type="hidden" name="data" value={oggi} /><Invia className="btn sm">Pagata</Invia></form>
+                  )}
+                  <form action={eliminaRata} className="inline"><Ritorno a={ritorno} /><input type="hidden" name="id" value={r.id} /><Invia className="link" conferma="Eliminare la rata?">Elimina</Invia></form>
+                </>
+              ),
+            }))}
+          />
           <Aggiungi label="Aggiungi rate">
             <form action={aggiungiRate} className="form">
               <Ritorno a={ritorno} />{hid}
               <label>Unità<select name="unitaId"><Opzioni vuota="—" voci={opzUnita} /></select></label>
               <label>Tipo<select name="tipo"><Opzioni voci={[["ordinaria", "Ordinaria"], ["straordinaria", "Straordinaria"], ["conguaglio", "Conguaglio"]]} /></select></label>
               <label className="full">Descrizione<input name="descrizione" required placeholder="Rata preventivo 2027" /></label>
-              <label>Importo di ogni rata (€)<input type="number" step="0.01" name="importo" required /></label>
+              <label>Importo di ogni rata (€)<input inputMode="decimal" autoComplete="off" name="importo" required /></label>
               <label>Prima scadenza<input type="date" name="scadenza" required /></label>
-              <label>Numero di rate<input type="number" min="1" max="12" name="numero" defaultValue={1} /></label>
-              <label>Ogni quanti mesi<input type="number" min="1" max="12" name="ogniMesi" defaultValue={3} /></label>
-              <label>Quota a carico inquilino (€, informativa)<input type="number" step="0.01" name="quotaInquilino" /></label>
+              <label>Numero di rate<input inputMode="decimal" autoComplete="off" name="numero" defaultValue={numIt(1)} /></label>
+              <label>Ogni quanti mesi<input inputMode="decimal" autoComplete="off" name="ogniMesi" defaultValue={numIt(3)} /></label>
+              <label>Quota a carico inquilino (€, informativa)<input inputMode="decimal" autoComplete="off" name="quotaInquilino" /></label>
               <label>IBAN<input name="iban" defaultValue={attuale?.iban ?? ""} /></label>
               <div className="act"><Invia>Aggiungi</Invia></div>
             </form>
@@ -236,7 +291,7 @@ export default async function Condominio({ params, searchParams }: { params: Pro
         </Card>
 
         <Card titolo="Documenti e comunicazioni">
-          <ElencoDocumenti docs={p.documenti.filter((d) => d.condominioId === id)} oggi={oggi} />
+          <ElencoDocumenti p={p} lista={`documenti:${id}`} ritorno={ritorno} docs={p.documenti.filter((d) => d.condominioId === id)} oggi={oggi} />
           <CaricaDocumento ritorno={ritorno} collega={{ condominioId: id }} label="Carica riparto, verbale o comunicazione" />
         </Card>
       </div>

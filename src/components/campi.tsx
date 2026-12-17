@@ -1,5 +1,5 @@
 import { DIRITTI, STATI_IMMOBILE } from "@/db/schema";
-import { et } from "@/lib/formato";
+import { et, numIt } from "@/lib/formato";
 import { Opzioni } from "./ui";
 
 type Catasto = Partial<{
@@ -19,8 +19,8 @@ export function CampiCatasto({ v }: { v?: Catasto }) {
       <label>Categoria*<input name="categoria" required placeholder="A/2" defaultValue={v?.categoria ?? ""} /></label>
       <label>Classe<input name="classe" defaultValue={v?.classe ?? ""} /></label>
       <label>Consistenza<input name="consistenza" placeholder="5 vani" defaultValue={v?.consistenza ?? ""} /></label>
-      <label>Rendita (€)*<input name="rendita" type="number" step="0.01" required defaultValue={v?.rendita ?? ""} /></label>
-      <label>Superficie catastale (m²)<input name="superficieCatastale" type="number" step="0.1" defaultValue={v?.superficieCatastale ?? ""} /></label>
+      <label>Rendita (€)*<input inputMode="decimal" autoComplete="off" name="rendita" required defaultValue={numIt(v?.rendita ?? "")} /></label>
+      <label>Superficie catastale (m²)<input inputMode="decimal" autoComplete="off" name="superficieCatastale" defaultValue={numIt(v?.superficieCatastale ?? "")} /></label>
     </>
   );
 }
@@ -43,7 +43,7 @@ export function CampiQuote({ soggetti, valori }: { soggetti: { id: string; nome:
             <select name={`diritto_${i + 1}`} defaultValue={v?.diritto ?? "proprieta"} aria-label={`Diritto ${i + 1}`}>
               <Opzioni voci={DIRITTI.map((d) => [d, et(d)])} />
             </select>
-            <input name={`percentuale_${i + 1}`} type="number" step="0.01" min="0" max="100" placeholder="%" defaultValue={v?.percentuale ?? (i === 0 ? 100 : "")} aria-label={`Percentuale ${i + 1}`} />
+            <input inputMode="decimal" autoComplete="off" name={`percentuale_${i + 1}`} placeholder="%" defaultValue={numIt(v?.percentuale ?? (i === 0 ? 100 : ""))} aria-label={`Percentuale ${i + 1}`} />
             <label className="chk"><input type="checkbox" name={`ap_${i + 1}`} defaultChecked={v?.abitazionePrincipale} />Abitazione principale</label>
           </div>
         );

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import * as s from "@/db/schema";
 import { f } from "@/lib/contesto";
 import { esegui, richiesto } from "@/lib/azione";
+import { creaOAggiorna, esitoSalva } from "@/lib/salva";
 
 export async function salvaSoggetto(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
@@ -22,8 +23,9 @@ export async function salvaSoggetto(fd: FormData) {
 
 export async function aggiungiAlias(fd: FormData) {
   return esegui(fd, async ({ db, ws }) => {
-    await db.insert(s.aliasSoggetti).values({ workspaceId: ws, soggettoId: f.s(fd, "soggettoId"), alias: richiesto(f.o(fd, "alias"), "nome alternativo") });
-    return "Nome alternativo aggiunto: verrà riconosciuto nei riparti.";
+    const alias = richiesto(f.o(fd, "alias"), "nome alternativo");
+    const r = await creaOAggiorna(db, s.aliasSoggetti, ws, f.o(fd, "id"), f.o(fd, "id") ? { alias } : { alias, soggettoId: f.s(fd, "soggettoId") });
+    return esitoSalva(r, "Nome alternativo aggiunto: verrà riconosciuto nei riparti.");
   });
 }
 

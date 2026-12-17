@@ -41,6 +41,7 @@ export type Portafoglio = {
   parametri: R<typeof s.parametriFiscali>[];
   documenti: R<typeof s.documenti>[];
   comunicazioni: R<typeof s.comunicazioni>[];
+  ordinamenti: R<typeof s.ordinamenti>[];
 };
 
 export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Portafoglio> {
@@ -50,7 +51,7 @@ export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Po
     soggetti, alias, immobili, stati, unita, catasto, quote, mutui, costi, manutenzioni, valutazioni,
     condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini, contratti,
     contrattiInquilini, canoni, garanzie, note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
-    parametri, documenti, comunicazioni,
+    parametri, documenti, comunicazioni, ordinamenti,
   ] = await Promise.all([
     all(s.soggetti), all(s.aliasSoggetti), all(s.immobili), all(s.statiImmobile), all(s.unita),
     all(s.versioniCatastali), all(s.quote), all(s.mutui), all(s.costiAcquisto), all(s.manutenzioni),
@@ -58,12 +59,12 @@ export async function caricaPortafoglio(db: Db, workspaceId: string): Promise<Po
     all(s.rateCondominiali), all(s.esercizi), all(s.righeRiparto), all(s.vociRiparto), all(s.inquilini),
     all(s.contratti), all(s.contrattiInquilini), all(s.versioniCanone), all(s.garanzie),
     all(s.noteInquilini), all(s.prenotazioni), all(s.movimenti), all(s.scadenze), all(s.scadenzeChiuse),
-    all(s.parametriFiscali), all(s.documenti), all(s.comunicazioni),
+    all(s.parametriFiscali), all(s.documenti), all(s.comunicazioni), all(s.ordinamenti),
   ]);
   return {
     soggetti, alias, immobili, stati, unita, catasto, quote, mutui, costi, manutenzioni, valutazioni,
     condomini, unitaCondominio, amministratori, rate, esercizi, righe, voci, inquilini, contratti,
     contrattiInquilini, canoni, garanzie, note, prenotazioni, movimenti, scadenze, scadenzeChiuse,
-    parametri, documenti, comunicazioni,
+    parametri, documenti, comunicazioni, ordinamenti,
   };
 }

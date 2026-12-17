@@ -16,6 +16,8 @@ export default async function Documenti({ searchParams }: { searchParams: Promis
     .filter((d) => (filtro === "scadenza" ? d.scadenza && d.scadenza <= oggi.replace(/^(\d{4})/, (y) => String(+y + 1)) : filtro === "daconfermare" ? d.statoEstrazione === "da_confermare" : filtro === "errori" ? d.statoEstrazione === "errore" : true))
     .filter((d) => !q || d.nomeFile.toLowerCase().includes(q) || (d.tipo ?? "").toLowerCase().includes(q));
   const lettura = await statoLettura();
+  const qs = new URLSearchParams({ filtro, ...(sp.q ? { q: sp.q } : {}) }).toString();
+  const ritornoDoc = `/documenti?${qs}`;
   return (
     <>
       <Testata titolo="Documenti" sotto="Archivio di contratti, visure, riparti, comunicazioni e documenti degli inquilini" />
@@ -28,7 +30,7 @@ export default async function Documenti({ searchParams }: { searchParams: Promis
         <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Cerca per nome o tipo" style={{ maxWidth: 280 }} aria-label="Cerca" />
       </form>
       <Card>
-        <ElencoDocumenti docs={docs} oggi={oggi} />
+        <ElencoDocumenti p={p} lista={"documenti"} ritorno={ritornoDoc} docs={docs} oggi={oggi} />
         <CaricaDocumento ritorno="/documenti" collega={{}} label="Carica documenti (puoi collegarli dopo a immobile, contratto, inquilino o condominio)" />
       </Card>
     </>

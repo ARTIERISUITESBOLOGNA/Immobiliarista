@@ -2,6 +2,8 @@ import Link from "next/link";
 import { canoneAl, contrattiDiImmobile, contrattoAttivoAl, inquiliniDiContratto, unitaDi } from "@/lib/calcoli";
 import { euro, data, et } from "@/lib/formato";
 import { Card, Tag, Vuoto } from "@/components/ui";
+import { Elenco } from "@/components/Elenco";
+import { impostazioneOrdine } from "@/lib/ordinamento";
 import type { PropsScheda } from "./tipi";
 
 export function Locazioni({ ctx: { p, oggi }, imm }: PropsScheda) {
@@ -13,27 +15,27 @@ export function Locazioni({ ctx: { p, oggi }, imm }: PropsScheda) {
   return (
     <div className="grid">
       <Card titolo="Contratti" azioni={<Link className="link" href={`/contratti/nuovo?unita=${unita[0]?.id ?? ""}`}>Nuovo contratto</Link>}>
-        {contratti.length ? (
-          <div className="scroll">
-            <table className="stack">
-              <thead><tr><th>Contratto</th><th>Conduttori</th><th>Periodo</th><th>Regime</th><th className="n">Canone</th><th>Stato</th></tr></thead>
-              <tbody>
-                {contratti.map((c) => (
-                  <tr key={c.id}>
-                    <td><Link href={`/contratti/${c.id}`}>{c.tipo}</Link><div className="sub">{et(c.profilo)}</div></td>
-                    <td>{inquiliniDiContratto(p, c.id).filter((x) => x.ruolo !== "garante").map((x) => <div key={x.id}><Link href={`/inquilini/${x.inquilinoId}`}>{x.inquilino.nome}</Link></div>)}</td>
-                    <td>{data(c.dataInizio)} – {c.profilo === "breve" ? "" : data(c.cessatoIl ?? c.dataFine)}</td>
-                    <td>{et(c.regime)}{c.aliquotaCedolare ? ` ${c.aliquotaCedolare}%` : ""}</td>
-                    <td className="n">{c.profilo === "breve" ? "–" : euro(canoneAl(p, c.id, contrattoAttivoAl(c, oggi) ? oggi : c.cessatoIl ?? c.dataFine))}</td>
-                    <td>{contrattoAttivoAl(c, oggi) ? <Tag tono="o">Attivo</Tag> : c.dataInizio > oggi ? <Tag tono="w">Futuro</Tag> : <Tag>Concluso</Tag>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Vuoto>Nessun contratto.</Vuoto>
-        )}
+        <Elenco
+          imp={impostazioneOrdine(p, `contratti:${imm.id}`)}
+          classe="stack"
+          colonne={[{ titolo: "Contratto" }, { titolo: "Conduttori" }, { titolo: "Periodo" }, { titolo: "Regime" }, { titolo: "Canone", n: true }, { titolo: "Stato" }]}
+          voci={contratti.map((c) => {
+            const cond = inquiliniDiContratto(p, c.id).filter((x) => x.ruolo !== "garante");
+            return {
+              id: c.id, alfa: `${cond[0]?.inquilino.nome ?? ""} ${c.tipo}`, seq: c.seq,
+              celle: [
+                <><Link href={`/contratti/${c.id}`}>{c.tipo}</Link><div className="sub">{et(c.profilo)}</div></>,
+                cond.map((x) => <div key={x.id}><Link href={`/inquilini/${x.inquilinoId}`}>{x.inquilino.nome}</Link></div>),
+                `${data(c.dataInizio)} – ${c.profilo === "breve" ? "" : data(c.cessatoIl ?? c.dataFine)}`,
+                `${et(c.regime)}${c.aliquotaCedolare ? ` ${c.aliquotaCedolare}%` : ""}`,
+                c.profilo === "breve" ? "–" : euro(canoneAl(p, c.id, contrattoAttivoAl(c, oggi) ? oggi : c.cessatoIl ?? c.dataFine)),
+                contrattoAttivoAl(c, oggi) ? <Tag tono="o">Attivo</Tag> : c.dataInizio > oggi ? <Tag tono="w">Futuro</Tag> : <Tag>Concluso</Tag>,
+              ],
+              azioni: <Link className="link" href={`/contratti/${c.id}`}>Apri e modifica</Link>,
+            };
+          })}
+          vuoto={<Vuoto>Nessun contratto.</Vuoto>}
+        />
       </Card>
       {pren.length > 0 && (
         <Card titolo={`Affitti brevi ${anno}`}>

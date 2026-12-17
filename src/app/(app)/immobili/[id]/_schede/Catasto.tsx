@@ -5,10 +5,28 @@ import { Aggiungi, Card, Tag } from "@/components/ui";
 import { CampiCatasto, CampiQuote, Ritorno } from "@/components/campi";
 import { Invia } from "@/components/Invia";
 import { cambiaTitolarita, modificaUnita, nuovaUnita, nuovaVersioneCatasto } from "../../../azioni/immobili";
+import { impostazioneOrdine, ordina } from "@/lib/ordinamento";
 import type { PropsScheda } from "./tipi";
 
+type Unita = PropsScheda["ctx"]["p"]["unita"][number];
+
+/** Nome, scala e interno di un'unità: usato nella panoramica e nella scheda catasto. */
+export function ModuloUnita({ u, ritorno }: { u: Unita; ritorno: string }) {
+  return (
+    <form action={modificaUnita} className="form">
+      <Ritorno a={ritorno} />
+      <input type="hidden" name="id" value={u.id} />
+      <label>Nome<input name="etichetta" required defaultValue={u.etichetta} /></label>
+      <label>Scala<input name="scala" defaultValue={u.scala ?? ""} /></label>
+      <label>Interno<input name="interno" defaultValue={u.interno ?? ""} /></label>
+      <div className="act"><Invia>Salva</Invia></div>
+    </form>
+  );
+}
+
 export function Catasto({ ctx: { p, oggi }, imm, al, ritorno }: PropsScheda) {
-  const unita = unitaDi(p, imm.id);
+  const ord = impostazioneOrdine(p, `unita:${imm.id}`);
+  const unita = ordina(unitaDi(p, imm.id).map((u) => ({ ...u, alfa: u.etichetta })), ord.modo, ord.ordine);
   return (
     <div className="grid">
       {unita.map((u) => {
@@ -72,14 +90,7 @@ export function Catasto({ ctx: { p, oggi }, imm, al, ritorno }: PropsScheda) {
               </form>
             </Aggiungi>
             <Aggiungi label="Modifica nome, scala, interno dell'unità">
-              <form action={modificaUnita} className="form">
-                <Ritorno a={ritorno} />
-                <input type="hidden" name="id" value={u.id} />
-                <label>Nome<input name="etichetta" required defaultValue={u.etichetta} /></label>
-                <label>Scala<input name="scala" defaultValue={u.scala ?? ""} /></label>
-                <label>Interno<input name="interno" defaultValue={u.interno ?? ""} /></label>
-                <div className="act"><Invia>Salva</Invia></div>
-              </form>
+              <ModuloUnita u={u} ritorno={ritorno} />
             </Aggiungi>
           </Card>
         );

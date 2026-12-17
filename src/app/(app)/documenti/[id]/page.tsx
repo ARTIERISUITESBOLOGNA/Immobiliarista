@@ -5,10 +5,10 @@ import { SchemaEstrazione } from "@/lib/estrazione";
 import { statoLettura } from "@/lib/estrazione";
 import { AggiornaAutomatico } from "@/components/AggiornaAutomatico";
 import { immobileDiUnita, proponiAbbinamento } from "@/lib/calcoli";
-import { euroC, data, et } from "@/lib/formato";
+import { euroC, data, et, numIt } from "@/lib/formato";
 import { Card, Messaggio, Opzioni, Tag, Testata } from "@/components/ui";
 import { Ritorno } from "@/components/campi";
-import { TIPI_DOCUMENTO } from "@/components/Documenti";
+import { CampiDocumento } from "@/components/Documenti";
 import { Invia } from "@/components/Invia";
 import { cambiaTipoEstrazione, confermaEstrazione, eliminaDocumento, modificaDocumento, rileggiDocumento, scartaEstrazione } from "../../azioni/documenti";
 
@@ -75,7 +75,7 @@ export default async function Documento({ params, searchParams }: { params: Prom
                           <label className="chk"><input type="checkbox" name={`usa_${i}`} defaultChecked />Registra</label>
                           <label className="full">Descrizione<input name={`descrizione_${i}`} defaultValue={sc.descrizione} /></label>
                           <label>Data<input type="date" name={`data_${i}`} defaultValue={sc.data} /></label>
-                          <label>Importo (€)<input type="number" step="0.01" name={`importo_${i}`} defaultValue={sc.importo ?? ""} /></label>
+                          <label>Importo (€)<input inputMode="decimal" autoComplete="off" name={`importo_${i}`} defaultValue={numIt(sc.importo ?? "")} /></label>
                           <label>Rata condominiale<select name={`tipoRata_${i}`} defaultValue={sc.tipoRata ?? ""}><Opzioni vuota="No, solo scadenza" voci={[["ordinaria", "Rata ordinaria"], ["straordinaria", "Rata straordinaria"], ["conguaglio", "Conguaglio"]]} /></select></label>
                         </div>
                       </div>
@@ -86,7 +86,7 @@ export default async function Documento({ params, searchParams }: { params: Prom
 
                 {est.tipoDocumento === "riparto_condominiale" && est.riparto && (
                   <>
-                    <label>Anno<input type="number" name="anno" defaultValue={est.riparto.anno ?? Number(oggi.slice(0, 4))} required /></label>
+                    <label>Anno<input inputMode="decimal" autoComplete="off" name="anno" defaultValue={numIt(est.riparto.anno ?? Number(oggi.slice(0, 4)))} required /></label>
                     <label>Tipo<select name="tipoEsercizio" defaultValue={est.riparto.tipo ?? "consuntivo"}><Opzioni voci={[["preventivo", "Preventivo"], ["consuntivo", "Consuntivo"]]} /></select></label>
                     <div className="full scroll">
                       <table>
@@ -161,12 +161,8 @@ export default async function Documento({ params, searchParams }: { params: Prom
           <Card titolo="Collegamenti">
             <form action={modificaDocumento} className="form" style={{ gridTemplateColumns: "1fr" }}>
               <Ritorno a={ritorno} /><input type="hidden" name="id" value={id} />
-              <label>Tipo<select name="tipo" defaultValue={d.tipo ?? ""}><option value="">—</option>{[...new Set([...(d.tipo ? [d.tipo] : []), ...TIPI_DOCUMENTO])].map((t) => <option key={t}>{t}</option>)}</select></label>
-              <label>Scadenza<input type="date" name="scadenza" defaultValue={d.scadenza ?? ""} /></label>
-              <label>Immobile<select name="immobileId" defaultValue={d.immobileId ?? ""}><Opzioni vuota="—" voci={p.immobili.map((i) => [i.id, i.nome])} /></select></label>
-              <label>Contratto<select name="contrattoId" defaultValue={d.contrattoId ?? ""}><Opzioni vuota="—" voci={p.contratti.map((c) => [c.id, `${immobileDiUnita(p, c.unitaId)?.nome} · ${c.tipo} dal ${data(c.dataInizio)}`])} /></select></label>
-              <label>Inquilino<select name="inquilinoId" defaultValue={d.inquilinoId ?? ""}><Opzioni vuota="—" voci={p.inquilini.map((i) => [i.id, i.nome])} /></select></label>
-              <label>Condominio<select name="condominioId" defaultValue={d.condominioId ?? ""}><Opzioni vuota="—" voci={p.condomini.map((c) => [c.id, c.nome])} /></select></label>
+              <label>Nome<input name="nomeFile" required defaultValue={d.nomeFile} /></label>
+              <CampiDocumento p={p} d={d} />
               <div className="act"><Invia>Salva</Invia></div>
             </form>
             <div className="sub mt">

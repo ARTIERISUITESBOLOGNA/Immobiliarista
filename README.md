@@ -128,6 +128,12 @@ Menu **Archivio → Importa CSV**. Ci sono quattro modelli: **Immobili e catasto
 
 I titolari non vengono creati dal CSV: se un titolare non è nell'app, l'unità viene importata senza quote e la titolarità va inserita a mano. Ordine consigliato: titolari, immobili, condomini, rate, riparti.
 
+### Modificare e ordinare gli elenchi
+
+- **Modifica**: ogni riga degli elenchi (costi, manutenzioni, valutazioni, mutui, unità, titolari, nomi alternativi, condomini, rate, voci dei riparti, inquilini, contratti, persone, garanzie, prenotazioni, note, documenti, caselle di posta, aliquote, utenti, scadenze manuali) ha il pulsante **Modifica**: la riga diventa un modulo già compilato con **Salva** e **Annulla**. Se c'è un errore il modulo resta aperto.
+- **Ordine**: sopra ogni elenco con più di una voce c'è **Ordina**: *Predefinito* (per data o come prima), *Alfabetico*, *Ordine di inserimento* o *Manuale*. Per l'ordine manuale trascina la riga con ⠿ oppure usa ▲▼. La scelta è salvata nel database per ogni elenco e vale per tutti gli utenti e i dispositivi. Gli elenchi cronologici (scadenzario, cash flow, storico, comunicazioni, periodi, versioni catastali) restano per data.
+- **Numeri**: nelle caselle la virgola separa i decimali e il punto le migliaia, anche quando incolli: `1.234,56` = milleduecentotrentaquattro e 56; `45.123` = quarantacinquemila centoventitré. Si possono incollare anche `€` e `%`. Attenzione: `1234.56` scritto col punto diventa 123456.
+
 ### Mappa e privacy
 
 La posizione degli immobili viene cercata su **OpenStreetMap** (Nominatim). Viene inviato solo l'indirizzo dell'immobile, mai nomi, quote o importi: alla creazione, quando cambi indirizzo e con il pulsante "Trova posizioni dagli indirizzi". Anche lo sfondo della mappa viene scaricato da OpenStreetMap. Una posizione spostata a mano non viene più ricalcolata.

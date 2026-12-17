@@ -1,4 +1,5 @@
 import { Opzioni } from "./ui";
+import { numIt } from "@/lib/formato";
 
 type C = Partial<{
   profilo: string; tipo: string; dataInizio: string; dataFine: string; regime: string; aliquotaCedolare: number | null;
@@ -17,10 +18,10 @@ export function CampiContratto({ v }: { v?: C }) {
       <label>Inizio*<input type="date" name="dataInizio" required defaultValue={v?.dataInizio ?? ""} /></label>
       <label>Fine (vuota per turistico)<input type="date" name="dataFine" defaultValue={v?.dataFine && v.dataFine !== "2099-12-31" ? v.dataFine : ""} /></label>
       <label>Regime<select name="regime" defaultValue={v?.regime ?? "cedolare"}><Opzioni voci={[["cedolare", "Cedolare secca"], ["ordinario", "Regime ordinario"], ["iva", "Con IVA"]]} /></select></label>
-      <label>Aliquota cedolare (%)<input type="number" step="0.01" name="aliquotaCedolare" defaultValue={v?.aliquotaCedolare ?? 21} /></label>
-      <label>Giorno di pagamento<input type="number" min="1" max="31" name="giornoPagamento" defaultValue={v?.giornoPagamento ?? 5} /></label>
+      <label>Aliquota cedolare (%)<input inputMode="decimal" autoComplete="off" name="aliquotaCedolare" defaultValue={numIt(v?.aliquotaCedolare ?? 21)} /></label>
+      <label>Giorno di pagamento<input inputMode="decimal" autoComplete="off" name="giornoPagamento" defaultValue={numIt(v?.giornoPagamento ?? 5)} /></label>
       <label className="chk"><input type="checkbox" name="istat" defaultChecked={v?.istat} />Aggiornamento ISTAT</label>
-      <label>Percentuale ISTAT<input type="number" step="1" name="istatPercentuale" defaultValue={v?.istatPercentuale ?? 75} /></label>
+      <label>Percentuale ISTAT<input inputMode="decimal" autoComplete="off" name="istatPercentuale" defaultValue={numIt(v?.istatPercentuale ?? 75)} /></label>
       <label>Estremi di registrazione<input name="estremiRegistrazione" defaultValue={v?.estremiRegistrazione ?? ""} /></label>
       <label>Data di registrazione<input type="date" name="dataRegistrazione" defaultValue={v?.dataRegistrazione ?? ""} /></label>
       <label>CIN (turistico)<input name="cin" defaultValue={v?.cin ?? ""} /></label>
