@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contesto } from "@/lib/contesto";
-import { canoneAl, canoniMese, contrattoAttivoAl, immobileDiUnita, inquiliniDiContratto, scadenzeTra } from "@/lib/calcoli";
+import { canoneAl, canoniMese, contrattoAttivoAl, immobileDiUnita, inizioPossessoUnita, inquiliniDiContratto, scadenzeTra } from "@/lib/calcoli";
 import { aggiungiMesi, mesi, giornoNelMese } from "@/lib/date";
 import { euro, data, et, nomeMese, numIt } from "@/lib/formato";
 import { Aggiungi, Card, KV, Messaggio, Opzioni, Tag, Testata, Vuoto } from "@/components/ui";
@@ -17,7 +17,7 @@ import {
   modificaContratto, nuovoCanone, restituisciGaranzia, riattivaContratto,
 } from "../../azioni/locazioni";
 import { registraIncasso, riapri } from "../../azioni/scadenze";
-import { statoRinnovo, type Tappa } from "@/lib/rinnovi";
+import { fineContratto, statoRinnovo, type Tappa } from "@/lib/rinnovi";
 import { preparaLettera } from "@/lib/lettere/disdetta";
 import type { Portafoglio } from "@/lib/portafoglio";
 
@@ -37,9 +37,10 @@ export default async function Contratto({ params, searchParams }: { params: Prom
   const persone = inquiliniDiContratto(p, id).sort((a, b) => a.dal.localeCompare(b.dal));
   const canoni = p.canoni.filter((v) => v.contrattoId === id).sort((a, b) => b.dal.localeCompare(a.dal));
   const garanzie = p.garanzie.filter((g) => g.contrattoId === id);
-  const fine = c.cessatoIl ?? c.dataFine;
+  const fine = fineContratto(c);
   const ultimoMese = (fine < oggi ? fine : oggi).slice(0, 7);
-  const primoMese = [c.dataInizio.slice(0, 7), aggiungiMesi(`${ultimoMese}-01`, -11).slice(0, 7)].sort()[1];
+  const possesso = inizioPossessoUnita(p, c.unitaId);
+  const primoMese = [c.dataInizio.slice(0, 7), aggiungiMesi(`${ultimoMese}-01`, -11).slice(0, 7), possesso?.slice(0, 7) ?? ""].sort().at(-1)!;
   const mesiIncasso = c.profilo === "breve" ? [] : mesi(primoMese, ultimoMese).reverse();
   const prossime = scadenzeTra(p, oggi, aggiungiMesi(oggi, 18)).filter((s) => s.link === ritorno && s.categoria !== "Canoni");
   const pren = p.prenotazioni.filter((b) => b.unitaId === c.unitaId).sort((a, b) => b.arrivo.localeCompare(a.arrivo));

@@ -118,6 +118,10 @@ Come funziona:
 10. **Periodi.** Nella Panoramica di un immobile, la card "Periodi" elenca i periodi locato, sfitto, uso proprio, ecc. Puoi aggiungerne uno con date dal/al (anche nel passato), modificarlo o eliminarlo: un periodo sovrapposto accorcia o divide quelli esistenti. I contratti **non** cambiano i periodi da soli; lo fanno solo se spunti la casella apposita.
 11. **Mappa.** Mostra tutti gli immobili, con il colore del punto per stato e i filtri per stato, categoria catastale e tipologia; il titolare si sceglie in alto. Trascina un punto per correggerne la posizione, oppure usa "Posiziona a mano" per gli indirizzi non trovati.
 
+### Conteggi dalla data di acquisto
+
+Canoni attesi, scadenze legate all'immobile (contratti, rate condominiali, garanzie), cedolare, redditi, cash flow e rendimento partono dal **mese successivo a quello di acquisto**: quanto viene prima spetta al proprietario precedente, anche se il contratto è più vecchio. L'IMU dell'anno di acquisto (o di vendita/archiviazione) è calcolata sui soli mesi di possesso: conta il mese posseduto per più della metà dei giorni, e il giorno del rogito è dell'acquirente. Restano come sono i movimenti registrati a mano, le scadenze manuali e i documenti.
+
 ### Rinnovi taciti, termini di disdetta e lettera di disdetta
 
 Per ogni contratto l'app stima la **prossima scadenza** tenendo conto del rinnovo tacito e il **termine entro cui dare disdetta** (la comunicazione deve arrivare all'altra parte entro quella data). Le regole si ricavano dal tipo: 4+4 e 3+2 (L. 431/1998), 6+6 e 9+9 (L. 392/1978), transitorio senza rinnovo, studenti con rinnovo per uguale periodo. Alla prima scadenza il locatore può solo negare il rinnovo per i motivi di legge, quindi vengono mostrati due termini: diniego motivato e disdetta libera alla scadenza successiva. Nel contratto puoi correggere la durata del rinnovo e i mesi di preavviso (vuoti = dal tipo; rinnovo 0 = non si rinnova). Un contratto che si rinnova tacitamente resta attivo oltre la data di fine scritta finché non lo cessi: i canoni attesi continuano nello scadenzario e nel cash flow.

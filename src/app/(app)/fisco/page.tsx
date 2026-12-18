@@ -46,7 +46,7 @@ export default async function Fisco({ searchParams }: { searchParams: Promise<Re
                     <td>{r.categoria}</td>
                     <td className="n">{euroC(r.rendita)}</td>
                     <td className="n">{euro(r.base)}</td>
-                    <td className="n">{r.quota}%</td>
+                    <td className="n">{r.quota}%{r.mesi < 12 && <div className="sub">{r.mesi}/12 mesi</div>}</td>
                     <td className="n">{String(r.aliquotaPerMille).replace(".", ",")}‰</td>
                     <td className="n">{r.esente ? <Tag tono="o">Esente</Tag> : euroC(r.importo)}</td>
                   </tr>

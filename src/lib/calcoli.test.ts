@@ -9,7 +9,7 @@ import type { Db } from "@/db";
 import { seed } from "@/db/seed";
 import { caricaPortafoglio, type Portafoglio } from "./portafoglio";
 import {
-  moltiplicatoreImu, imuAnno, catastoAl, quoteAl, statoAl, canoneAl, canoniMese, scadenzeTra, cashFlow, proponiAbbinamento,
+  moltiplicatoreImu, imuAnno, mesiPossessoImu, inizioPossesso, catastoAl, quoteAl, statoAl, canoneAl, canoniMese, scadenzeTra, cashFlow, proponiAbbinamento,
   cedolareAnno, amministratoreAl, quotaReddito,
 } from "./calcoli";
 import { nuovaVersione } from "./storico";
@@ -201,5 +201,36 @@ describe("periodi di stato (inserimento manuale)", () => {
   });
   it("rifiuta una fine precedente all'inizio", async () => {
     await expect(inserisciPeriodo(db, ws, id, "sfitto", "2024-01-01", "2023-01-01")).rejects.toThrow();
+  });
+});
+
+describe("conteggi dal mese successivo all'acquisto", () => {
+  it("mesi di possesso IMU", () => {
+    expect(mesiPossessoImu(2026, "2020-01-01", null)).toBe(12);
+    expect(mesiPossessoImu(2026, "2026-06-15", null)).toBe(7); // giugno: 16 giorni su 30, all'acquirente
+    expect(mesiPossessoImu(2026, "2026-06-16", null)).toBe(7); // 15 su 30: a parità resta all'acquirente
+    expect(mesiPossessoImu(2026, "2026-06-17", null)).toBe(6);
+    expect(mesiPossessoImu(2026, "2020-01-01", "2026-03-15")).toBe(2); // marzo: 15 su 31, al venditore no
+  });
+  it("canoni, scadenze e IMU partono dal mese dopo l'acquisto", () => {
+    const c = p.contratti.find((x) => x.unitaId === unitaDi("Via Padova 88").id)!;
+    const i = imm("Via Padova 88");
+    const prima = i.dataAcquisto;
+    const q = p.quote.filter((x) => x.unitaId === unitaDi("Via Padova 88").id);
+    const dalPrima = q.map((x) => x.dal);
+    i.dataAcquisto = "2026-03-10";
+    try {
+      expect(inizioPossesso(p, i.id)).toBe("2026-04-01");
+      expect(canoniMese(p, c, "2026-03")).toBe(0);
+      expect(canoniMese(p, c, "2026-04")).toBe(850);
+      const sc = scadenzeTra(p, "2026-01-01", "2026-12-31").filter((s) => s.link === `/contratti/${c.id}`);
+      expect(sc.every((s) => s.data >= "2026-04-01")).toBe(true);
+      expect(sc.some((s) => s.chiave === `canone:${c.id}:2026-04`)).toBe(true);
+      const imu = imuAnno(p, 2026).filter((r) => r.immobileId === i.id);
+      expect(imu.every((r) => r.mesi === 10)).toBe(true); // marzo: 22 giorni su 31
+    } finally {
+      i.dataAcquisto = prima;
+      q.forEach((x, n) => (x.dal = dalPrima[n]));
+    }
   });
 });

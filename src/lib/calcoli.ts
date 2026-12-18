@@ -12,6 +12,7 @@ import { data as dataIt } from "./formato";
 import {
   aggiungiGiorni,
   aggiungiMesi,
+  giorniTra,
   giornoNelMese,
   limitiMese,
   mesi,
@@ -63,6 +64,18 @@ export function quotaImmobile(p: P, immobileId: string, soggettoId: string | nul
   const us = unitaDi(p, immobileId);
   if (!us.length) return 0;
   return Math.max(...us.map((u) => quotaReddito(p, u.id, soggettoId, data)));
+}
+
+/** Primo giorno da cui l'immobile entra nei conteggi: il 1° del mese successivo a quello di acquisto (null se la data non è indicata). */
+export function inizioPossesso(p: P, immobileId: string): string | null {
+  const imm = p.immobili.find((i) => i.id === immobileId);
+  return imm?.dataAcquisto ? aggiungiMesi(`${imm.dataAcquisto.slice(0, 7)}-01`, 1) : null;
+}
+
+/** Come inizioPossesso, partendo dall'unità. */
+export function inizioPossessoUnita(p: P, unitaId: string): string | null {
+  const imm = immobileDiUnita(p, unitaId);
+  return imm ? inizioPossesso(p, imm.id) : null;
 }
 
 export function soggettiImmobile(p: P, immobileId: string, data: string) {
@@ -136,6 +149,8 @@ export type RigaImu = {
   aliquotaPerMille: number;
   esente: boolean;
   importo: number;
+  /** Mesi di possesso nell'anno (12 = anno intero). */
+  mesi: number;
 };
 
 /**
@@ -143,25 +158,53 @@ export type RigaImu = {
  * non pesa i mesi di possesso). Paga il proprietario o l'usufruttuario, non il nudo proprietario.
  * Esente l'abitazione principale non di lusso (A/1, A/8, A/9 restano soggette).
  */
+/**
+ * Mesi di possesso nell'anno ai fini IMU (L. 160/2019, c. 761): conta il mese posseduto per più della metà dei giorni;
+ * il giorno del trasferimento è dell'acquirente, che tiene il mese anche a parità di giorni.
+ */
+export function mesiPossessoImu(anno: number, da: string, a: string | null): number {
+  let n = 0;
+  for (let m = 1; m <= 12; m++) {
+    const [inizio, fine] = limitiMese(`${anno}-${String(m).padStart(2, "0")}`);
+    const ini = da > inizio ? da : inizio;
+    const fin = a && a < fine ? a : fine;
+    if (fin < ini) continue;
+    const giorni = giorniTra(ini, fin) + 1;
+    const lunghezza = giorniTra(inizio, fine) + 1;
+    const acquistoNelMese = da > inizio && da <= fine;
+    if (giorni * 2 > lunghezza || (acquistoNelMese && giorni * 2 === lunghezza)) n++;
+  }
+  return n;
+}
+
 export function imuAnno(p: P, anno: number, soggettoId?: string | null): RigaImu[] {
-  const data = `${anno}-12-31`;
+  const inizioAnno = `${anno}-01-01`;
+  const fineAnno = `${anno}-12-31`;
   const out: RigaImu[] = [];
   for (const u of p.unita) {
     const imm = p.immobili.find((i) => i.id === u.immobileId);
-    if (!imm || (imm.archiviatoIl && imm.archiviatoIl < `${anno}-01-01`)) continue;
-    const cat = catastoAl(p, u.id, data);
-    if (!cat) continue;
-    for (const q of quoteAl(p, u.id, data)) {
+    if (!imm || (imm.archiviatoIl && imm.archiviatoIl < inizioAnno)) continue;
+    if (imm.dataAcquisto && imm.dataAcquisto > fineAnno) continue;
+    for (const q of p.quote) {
+      if (q.unitaId !== u.id || q.dal > fineAnno || (q.al && q.al < inizioAnno)) continue;
       if (q.diritto === "nuda_proprieta") continue;
       if (soggettoId && q.soggettoId !== soggettoId) continue;
+      // Possesso: dalla quota (non prima dell'acquisto) fino alla sua chiusura o all'archiviazione dell'immobile.
+      const da = imm.dataAcquisto && imm.dataAcquisto > q.dal ? imm.dataAcquisto : q.dal;
+      const fineQ = [q.al, imm.archiviatoIl].filter((x): x is string => !!x).sort()[0] ?? null;
+      const mesiPossesso = mesiPossessoImu(anno, da, fineQ);
+      if (!mesiPossesso) continue;
+      const alCatasto = fineQ && fineQ < fineAnno ? fineQ : fineAnno;
+      const cat = catastoAl(p, u.id, alCatasto);
+      if (!cat) continue;
       const base = cat.rendita * 1.05 * moltiplicatoreImu(cat.categoria);
       const lusso = ["A/1", "A/8", "A/9"].includes(cat.categoria);
       const esente = q.abitazionePrincipale && !lusso;
       const aliquota = aliquotaImu(p, anno, imm.comune);
-      const importo = esente ? 0 : Math.round(base * (aliquota / 1000) * (q.percentuale / 100) * 100) / 100;
+      const importo = esente ? 0 : Math.round(base * (aliquota / 1000) * (q.percentuale / 100) * (mesiPossesso / 12) * 100) / 100;
       out.push({
         unitaId: u.id, immobileId: imm.id, soggettoId: q.soggettoId, categoria: cat.categoria,
-        rendita: cat.rendita, base, quota: q.percentuale, aliquotaPerMille: aliquota, esente, importo,
+        rendita: cat.rendita, base, quota: q.percentuale, aliquotaPerMille: aliquota, esente, importo, mesi: mesiPossesso,
       });
     }
   }
@@ -173,6 +216,9 @@ export function imuAnno(p: P, anno: number, soggettoId?: string | null): RigaImu
 export function canoniMese(p: P, c: Contratto, mese: string): number {
   const [inizio, fine] = limitiMese(mese);
   if (c.dataInizio > fine || fineContratto(c) < inizio) return 0;
+  // I canoni prima dell'acquisto spettano al proprietario di allora.
+  const possesso = inizioPossessoUnita(p, c.unitaId);
+  if (possesso && fine < possesso) return 0;
   return canoneAl(p, c.id, c.dataInizio > inizio ? c.dataInizio : inizio);
 }
 
@@ -234,9 +280,15 @@ export type Scadenza = {
 export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
   const chiuse = new Set(p.scadenzeChiuse.map((x) => x.chiave));
   const out: Scadenza[] = [];
-  const add = (x: Omit<Scadenza, "fatta">, fatta?: boolean) => {
+  const aggiungi = (x: Omit<Scadenza, "fatta">, fatta?: boolean) => {
     if (x.data < da || x.data > a) return;
     out.push({ ...x, fatta: fatta ?? chiuse.has(x.chiave) });
+  };
+  /** Le voci legate a un'unità contano solo dal mese successivo all'acquisto. */
+  const add = (x: Omit<Scadenza, "fatta">, fatta?: boolean, unitaId?: string | null) => {
+    const possesso = unitaId ? inizioPossessoUnita(p, unitaId) : null;
+    if (possesso && x.data < possesso) return;
+    aggiungi(x, fatta);
   };
   const immDiUnita = (unitaId: string) => immobileDiUnita(p, unitaId);
 
@@ -246,6 +298,11 @@ export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
     const imm = immDiUnita(c.unitaId);
     const fine = fineContratto(c);
     const ultimo = fine < a ? fine : a;
+    const possesso = inizioPossessoUnita(p, c.unitaId);
+    const add = (x: Omit<Scadenza, "fatta">, fatta?: boolean) => {
+      if (possesso && x.data < possesso) return;
+      aggiungi(x, fatta);
+    };
     const nomi = inquiliniDiContratto(p, c.id).filter((x) => x.ruolo === "conduttore").map((x) => x.inquilino.nome);
     for (const m of mesi(c.dataInizio.slice(0, 7), ultimo.slice(0, 7))) {
       const importo = canoniMese(p, c, m);
@@ -291,7 +348,7 @@ export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
   for (const r of p.rate) {
     const cond = p.condomini.find((x) => x.id === r.condominioId);
     const imm = r.unitaId ? immDiUnita(r.unitaId) : undefined;
-    add({ chiave: `rata:${r.id}`, data: r.scadenza, titolo: `${r.descrizione}${cond ? " · " + cond.nome : ""}`, categoria: "Condominio", importo: r.importo, entrata: false, immobileId: imm?.id ?? null, link: `/condomini/${r.condominioId}` }, !!r.pagataIl || chiuse.has(`rata:${r.id}`));
+    add({ chiave: `rata:${r.id}`, data: r.scadenza, titolo: `${r.descrizione}${cond ? " · " + cond.nome : ""}`, categoria: "Condominio", importo: r.importo, entrata: false, immobileId: imm?.id ?? null, link: `/condomini/${r.condominioId}` }, !!r.pagataIl || chiuse.has(`rata:${r.id}`), r.unitaId);
   }
 
   // Garanzie in scadenza (non restituite)
@@ -300,7 +357,7 @@ export function scadenzeTra(p: P, da: string, a: string): Scadenza[] {
     const c = p.contratti.find((x) => x.id === g.contrattoId);
     const imm = c ? immDiUnita(c.unitaId) : undefined;
     const inq = p.inquilini.find((i) => i.id === g.inquilinoId);
-    add({ chiave: `garanzia:${g.id}:${g.scadenza}`, data: g.scadenza, titolo: `Scadenza ${g.tipo.replace("_", " ")}${inq ? " · " + inq.nome : ""}`, categoria: "Inquilini", importo: null, entrata: false, immobileId: imm?.id ?? null, link: inq ? `/inquilini/${inq.id}` : null });
+    add({ chiave: `garanzia:${g.id}:${g.scadenza}`, data: g.scadenza, titolo: `Scadenza ${g.tipo.replace("_", " ")}${inq ? " · " + inq.nome : ""}`, categoria: "Inquilini", importo: null, entrata: false, immobileId: imm?.id ?? null, link: inq ? `/inquilini/${inq.id}` : null }, undefined, c?.unitaId);
   }
 
   // Documenti con scadenza
@@ -377,6 +434,8 @@ export function cashFlow(p: P, da: string, a: string, soggettoId: string | null 
     voce(b.arrivo.slice(0, 7), "Affitti brevi", (b.lordo - (b.commissione ?? 0)) * quotaReddito(p, b.unitaId, soggettoId, b.arrivo), true);
   }
   for (const r of p.rate) {
+    const possesso = r.unitaId ? inizioPossessoUnita(p, r.unitaId) : null;
+    if (possesso && r.scadenza < possesso) continue;
     const q = r.unitaId ? quotaReddito(p, r.unitaId, soggettoId, r.scadenza) : soggettoId ? 0 : 1;
     voce(r.scadenza.slice(0, 7), "Condominio", r.importo * q, false);
   }
@@ -423,7 +482,8 @@ export function rendimento(p: P, immobileId: string, data: string, soggettoId: s
   const unitaIds = new Set(unitaDi(p, immobileId).map((u) => u.id));
   const annoPrima = `${Number(data.slice(0, 4)) - 1}`;
   for (const b of p.prenotazioni) if (unitaIds.has(b.unitaId) && b.arrivo.startsWith(annoPrima)) entrate += (b.lordo - (b.commissione ?? 0)) * quotaReddito(p, b.unitaId, soggettoId, b.arrivo);
-  const condominio = p.rate.filter((r) => r.unitaId && unitaIds.has(r.unitaId) && r.scadenza >= data && r.scadenza <= fine).reduce((s, r) => s + r.importo, 0);
+  const possesso = inizioPossesso(p, immobileId);
+  const condominio = p.rate.filter((r) => r.unitaId && unitaIds.has(r.unitaId) && r.scadenza >= data && r.scadenza <= fine && (!possesso || r.scadenza >= possesso)).reduce((s, r) => s + r.importo, 0);
   const imu = imuAnno(p, Number(data.slice(0, 4)), soggettoId).filter((r) => r.immobileId === immobileId).reduce((s, r) => s + r.importo, 0);
   const costi = condominio * quotaImmobile(p, immobileId, soggettoId, data) + imu;
   const valore = valoreRiferimento(p, immobileId)?.valore ?? 0;
